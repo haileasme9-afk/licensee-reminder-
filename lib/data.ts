@@ -1,0 +1,136 @@
+import { sql } from "./db";
+import { toDateOnly, toISO } from "./date";
+import type {
+  AdminUserRow,
+  License,
+  LicenseStatus,
+  LicenseWithUser,
+  NotificationRow,
+  Role,
+} from "./types";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Row = Record<string, any>;
+
+export function mapLicense(row: Row): License {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    productName: row.product_name,
+    vendor: row.vendor ?? null,
+    licenseKey: row.license_key ?? null,
+    seats: Number(row.seats ?? 1),
+    cost: row.cost === null || row.cost === undefined ? null : String(row.cost),
+    currency: row.currency ?? "USD",
+    purchasedAt: toDateOnly(row.purchased_at),
+    expiresAt: toDateOnly(row.expires_at) ?? "",
+    notes: row.notes ?? null,
+    status: (row.status ?? "active") as LicenseStatus,
+    lastNotifiedAt: toISO(row.last_notified_at),
+    createdAt: toISO(row.created_at) ?? "",
+    updatedAt: toISO(row.updated_at) ?? "",
+  };
+}
+
+export async function getLicensesForUser(userId: string): Promise<License[]> {
+  const rows = (await sql`
+    select * from licenses
+    where user_id = ${userId}
+    order by expires_at asc
+  `) as Row[];
+  return rows.map(mapLicense);
+}
+
+export async function getAllLicenses(): Promise<LicenseWithUser[]> {
+  const rows = (await sql`
+    select l.*, u.name as user_name, u.email as user_email
+    from licenses l
+    join users u on u.id = l.user_id
+    order by l.expires_at asc
+  `) as Row[];
+  return rows.map((row) => ({
+    ...mapLicense(row),
+    userName: row.user_name ?? "Unknown",
+    userEmail: row.user_email ?? "",
+  }));
+}
+
+export async function getLicenseById(id: string): Promise<License | null> {
+  const rows = (await sql`select * from licenses where id = ${id} limit 1`) as Row[];
+  return rows[0] ? mapLicense(rows[0]) : null;
+}
+
+export async function getAdminUsers(): Promise<AdminUserRow[]> {
+  const rows = (await sql`
+    select
+      u.id, u.email, u.name, u.role, u.telegram_chat_id, u.created_at,
+      count(l.id)::int as license_count
+    from users u
+    left join licenses l on l.user_id = u.id
+    group by u.id
+    order by u.created_at asc
+  `) as Row[];
+
+  return rows.map((row) => ({
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    role: row.role as Role,
+    telegramChatId: row.telegram_chat_id ?? null,
+    createdAt: toISO(row.created_at) ?? "",
+    licenseCount: Number(row.license_count ?? 0),
+  }));
+}
+
+export async function getRecentNotifications(limit = 25): Promise<NotificationRow[]> {
+  const rows = (await sql`
+    select
+      n.*,
+      l.product_name,
+      u.email as user_email
+    from notifications n
+    left join licenses l on l.id = n.license_id
+    left join users u on u.id = l.user_id
+    order by n.created_at desc
+    limit ${limit}
+  `) as Row[];
+
+  return rows.map((row) => ({
+    id: row.id,
+    licenseId: row.license_id ?? null,
+    productName: row.product_name ?? null,
+    userEmail: row.user_email ?? null,
+    channel: row.channel ?? "telegram",
+    status: row.status ?? "sent",
+    message: row.message ?? null,
+    error: row.error ?? null,
+    createdAt: toISO(row.created_at) ?? "",
+  }));
+}
+
+export async function getNotificationCounts(): Promise<{
+  sent: number;
+  failed: number;
+  total: number;
+}> {
+  const rows = (await sql`
+    select
+      count(*) filter (where status = 'sent')::int as sent,
+      count(*) filter (where status = 'failed')::int as failed,
+      count(*)::int as total
+    from notifications
+  `) as Row[];
+
+  return {
+    sent: Number(rows[0]?.sent ?? 0),
+    failed: Number(rows[0]?.failed ?? 0),
+    total: Number(rows[0]?.total ?? 0),
+  };
+}
+
+export async function getSettingsMap(): Promise<Record<string, string>> {
+  const rows = (await sql`select key, value from app_settings`) as Row[];
+  const map: Record<string, string> = {};
+  for (const row of rows) map[row.key] = row.value;
+  return map;
+}
