@@ -61,7 +61,7 @@ export default function RunCheck() {
         disabled={running}
       >
         <RefreshIcon className={`h-4 w-4 ${running ? "animate-spin" : ""}`} />
-        {running ? "Checking licenses…" : "Run check now"}
+        {running ? "Checking certificates…" : "Run check now"}
       </button>
 
       {error ? (

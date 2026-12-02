@@ -27,3 +27,7 @@ export function toNumberOrNull(value: unknown): number | null {
 export function isEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
+
+export function isUsername(value: string): boolean {
+  return /^[a-z0-9][a-z0-9._-]{2,31}$/.test(value);
+}

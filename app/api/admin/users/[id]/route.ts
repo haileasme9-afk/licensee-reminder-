@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getCurrentUser, hashPassword } from "@/lib/auth";
 import { sql } from "@/lib/db";
-import { cleanText } from "@/lib/validate";
+import { cleanText, isUsername } from "@/lib/validate";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -49,6 +49,17 @@ export async function PATCH(request: Request, context: RouteContext) {
         return NextResponse.json({ error: "Name cannot be empty." }, { status: 400 });
       }
       push("name", name);
+    }
+
+    if ("username" in body) {
+      const username = cleanText(body.username, 32)?.toLowerCase() ?? "";
+      if (!isUsername(username)) {
+        return NextResponse.json(
+          { error: "Username must be 3-32 letters, numbers, dots, underscores or hyphens." },
+          { status: 400 }
+        );
+      }
+      push("username", username);
     }
 
     if ("telegramChatId" in body) {
@@ -98,6 +109,12 @@ export async function PATCH(request: Request, context: RouteContext) {
 
     return NextResponse.json({ ok: true });
   } catch (error) {
+    if ((error as { code?: string }).code === "23505") {
+      return NextResponse.json(
+        { error: "That username is already in use." },
+        { status: 409 }
+      );
+    }
     console.error("Update user failed", error);
     return NextResponse.json({ error: "Unable to update this user." }, { status: 500 });
   }

@@ -1,9 +1,11 @@
 export type Role = "admin" | "user";
 
 export type LicenseStatus = "active" | "expired" | "archived";
+export type CertificateStatus = "valid" | "expiring" | "expired" | "archived";
 
 export interface SessionUser {
   id: string;
+  username: string;
   email: string;
   name: string;
   role: Role;
@@ -35,18 +37,19 @@ export interface LicenseWithUser extends License {
 
 export interface AdminUserRow {
   id: string;
+  username: string;
   email: string;
   name: string;
   role: Role;
   telegramChatId: string | null;
   createdAt: string;
-  licenseCount: number;
+  certificateCount: number;
 }
 
 export interface NotificationRow {
   id: string;
-  licenseId: string | null;
-  productName: string | null;
+  certificateId: string | null;
+  certificateName: string | null;
   userEmail: string | null;
   channel: string;
   status: string;
@@ -66,4 +69,25 @@ export interface LicenseInput {
   expiresAt: string;
   notes?: string | null;
   userId?: string;
+}
+
+export interface Certificate {
+  id: string;
+  userId: string;
+  certificateName: string;
+  issuer: string;
+  certificateType: string;
+  serialNumber: string | null;
+  startsAt: string | null;
+  expiresAt: string;
+  notes: string | null;
+  status: "active" | "archived";
+  lastNotifiedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CertificateWithUser extends Certificate {
+  userName: string;
+  userEmail: string;
 }

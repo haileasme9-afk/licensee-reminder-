@@ -37,29 +37,18 @@ export async function runExpiryCheck(): Promise<ExpiryCheckResult> {
   const config = await getTelegramConfig();
   const daysBefore = config.daysBefore;
 
-  // Keep statuses in sync with the calendar before notifying.
-  await sql`
-    update licenses
-    set status = 'expired', updated_at = now()
-    where status = 'active' and expires_at < current_date
-  `;
-  await sql`
-    update licenses
-    set status = 'active', updated_at = now()
-    where status = 'expired' and expires_at >= current_date
-  `;
-
   const rows = (await sql`
     select
-      l.id, l.product_name, l.vendor, l.expires_at, l.last_notified_at,
+      c.id, c.certificate_name, c.issuer, c.certificate_type,
+      c.serial_number, c.expires_at, c.last_notified_at,
       u.id as user_id, u.name as user_name, u.email as user_email,
       u.telegram_chat_id
-    from licenses l
-    join users u on u.id = l.user_id
-    where l.status <> 'archived'
-      and l.expires_at <= current_date + (${daysBefore}::int)
-      and l.expires_at >= current_date - 7
-    order by l.expires_at asc
+    from certificates c
+    join users u on u.id = c.user_id
+    where c.status = 'active'
+      and c.expires_at <= current_date + (${daysBefore}::int)
+      and c.expires_at >= current_date - 7
+    order by c.expires_at asc
   `) as Row[];
 
   const today = new Date().toISOString().slice(0, 10);
@@ -78,7 +67,9 @@ export async function runExpiryCheck(): Promise<ExpiryCheckResult> {
   };
 
   if (pending.length === 0) {
-    result.details.push("Nothing new to send — every expiring license was already reported today.");
+    result.details.push(
+      "Nothing new to send — every expiring certificate was already reported today."
+    );
     return result;
   }
 
@@ -121,7 +112,7 @@ export async function runExpiryCheck(): Promise<ExpiryCheckResult> {
 
       for (const item of group.items) {
         await sql`
-          insert into notifications (license_id, channel, status, message, error)
+          insert into notifications (certificate_id, channel, status, message, error)
           values (${item.id}, 'telegram', 'skipped', null, ${reason})
         `;
       }
@@ -135,12 +126,15 @@ export async function runExpiryCheck(): Promise<ExpiryCheckResult> {
           Date.parse(`${today}T00:00:00Z`)) /
           86_400_000
       );
-      const product = escapeHtml(String(item.product_name ?? "License"));
-      const vendor = item.vendor ? ` · ${escapeHtml(String(item.vendor))}` : "";
-      const key = item.license_key
-        ? `\n   <code>${escapeHtml(String(item.license_key))}</code>`
+      const name = escapeHtml(String(item.certificate_name ?? "Certificate"));
+      const issuer = item.issuer ? ` · ${escapeHtml(String(item.issuer))}` : "";
+      const type = item.certificate_type
+        ? ` (${escapeHtml(String(item.certificate_type))})`
         : "";
-      return `• <b>${product}</b>${vendor} — <b>${relativeLabel(days)}</b> (${formatDate(expiresAt)})${key}`;
+      const serial = item.serial_number
+        ? `\n   <code>${escapeHtml(String(item.serial_number))}</code>`
+        : "";
+      return `• <b>${name}</b>${type}${issuer} — <b>${relativeLabel(days)}</b> (${formatDate(expiresAt)})${serial}`;
     });
 
     const extra =
@@ -149,8 +143,8 @@ export async function runExpiryCheck(): Promise<ExpiryCheckResult> {
         : "";
 
     const text = [
-      `🛡️ <b>LicenseGuard — renewal report</b>`,
-      `Hi ${escapeHtml(String(group.name))}, ${group.items.length} license${group.items.length === 1 ? "" : "s"} need attention:`,
+      `🛡️ <b>LicenseGuard — certificate expiry report</b>`,
+      `Hi ${escapeHtml(String(group.name))}, ${group.items.length} certificate${group.items.length === 1 ? "" : "s"} need attention:`,
       "",
       ...lines,
       extra,
@@ -166,16 +160,16 @@ export async function runExpiryCheck(): Promise<ExpiryCheckResult> {
     for (const item of group.items) {
       if (send.ok) {
         await sql`
-          update licenses set last_notified_at = now(), updated_at = now()
+          update certificates set last_notified_at = now(), updated_at = now()
           where id = ${item.id}
         `;
         await sql`
-          insert into notifications (license_id, channel, status, message)
+          insert into notifications (certificate_id, channel, status, message)
           values (${item.id}, 'telegram', 'sent', ${preview})
         `;
       } else {
         await sql`
-          insert into notifications (license_id, channel, status, message, error)
+          insert into notifications (certificate_id, channel, status, message, error)
           values (${item.id}, 'telegram', 'failed', ${preview}, ${send.error ?? "Unknown error"})
         `;
       }

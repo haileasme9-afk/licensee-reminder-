@@ -1,182 +1,176 @@
 import Link from "next/link";
 
-import AttentionList from "@/components/dashboard/AttentionList";
-import ExpiryChart from "@/components/dashboard/ExpiryChart";
-import LicenseManager from "@/components/licenses/LicenseManager";
 import StatCard from "@/components/StatCard";
-import TelegramCard from "@/components/TelegramCard";
 import {
   AlertIcon,
+  CheckCircleIcon,
   ClockIcon,
-  KeyIcon,
-  SettingsIcon,
-  UsersIcon,
-  ActivityIcon,
+  PlusIcon,
 } from "@/components/icons";
+import { getCertificateStatus } from "@/lib/certificates";
 import { getCurrentUser } from "@/lib/auth";
-import { getAdminUsers, getAllLicenses, getLicensesForUser } from "@/lib/data";
-import { daysUntil } from "@/lib/date";
-import type { LicenseWithUser } from "@/lib/types";
+import { getAllCertificates, getCertificatesForUser } from "@/lib/data";
+import { daysUntil, expiryLabel, formatDate } from "@/lib/date";
+import type { CertificateWithUser } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
-
 export const metadata = { title: "Dashboard" };
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
   if (!user) return null;
 
-  const isAdmin = user.role === "admin";
-  let licenses: LicenseWithUser[];
-  let team: { id: string; name: string; email: string }[];
-
-  if (isAdmin) {
-    const [all, members] = await Promise.all([getAllLicenses(), getAdminUsers()]);
-    licenses = all;
-    team = members.map((member) => ({
-      id: member.id,
-      name: member.name,
-      email: member.email,
-    }));
+  let certificates: CertificateWithUser[];
+  if (user.role === "admin") {
+    certificates = await getAllCertificates();
   } else {
-    const own = await getLicensesForUser(user.id);
-    licenses = own.map((license) => ({
-      ...license,
+    const own = await getCertificatesForUser(user.id);
+    certificates = own.map((certificate) => ({
+      ...certificate,
       userName: user.name,
       userEmail: user.email,
     }));
-    team = [{ id: user.id, name: user.name, email: user.email }];
   }
 
-  const total = licenses.length;
-  const expired = licenses.filter(
-    (license) => license.status === "expired" || daysUntil(license.expiresAt) < 0
-  ).length;
-  const active = total - expired;
-  const expiring = licenses.filter((license) => {
-    const days = daysUntil(license.expiresAt);
-    return license.status !== "expired" && days >= 0 && days <= 30;
-  }).length;
-  const annualSpend = licenses
-    .filter(
-      (license) =>
-        license.status !== "archived" && daysUntil(license.expiresAt) >= 0
-    )
-    .reduce((sum, license) => sum + Number(license.cost ?? 0), 0);
-
-  const vendors = new Set(
-    licenses.map((license) => license.vendor || license.productName)
-  ).size;
-  const health = total === 0 ? 100 : Math.round((active / total) * 100);
-
-  const today = new Intl.DateTimeFormat("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    timeZone: "UTC",
-  }).format(new Date());
-
-  const firstName = user.name.split(/\s+/)[0] ?? user.name;
+  const tracked = certificates.filter((certificate) => certificate.status !== "archived");
+  const valid = tracked.filter((certificate) => getCertificateStatus(certificate) === "valid");
+  const expiring = tracked
+    .filter((certificate) => getCertificateStatus(certificate) === "expiring")
+    .sort((a, b) => daysUntil(a.expiresAt) - daysUntil(b.expiresAt));
+  const expired = tracked
+    .filter((certificate) => getCertificateStatus(certificate) === "expired")
+    .sort((a, b) => daysUntil(a.expiresAt) - daysUntil(b.expiresAt));
 
   return (
-    <div className="space-y-8">
-      <header className="flex flex-wrap items-end justify-between gap-5">
+    <div className="space-y-7">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-300/80">
-            {today}
+            Certificate monitoring
           </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-            Welcome back, {firstName}
+            Dashboard
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-slate-400">
-            {total === 0
-              ? "Add your first license to start tracking renewals and expiry alerts."
-              : `${total} license${total === 1 ? "" : "s"} tracked across ${vendors} vendor${vendors === 1 ? "" : "s"} · ${expiring} renewal${expiring === 1 ? "" : "s"} in the next 30 days.`}
+          <p className="mt-2 text-sm text-slate-400">
+            Keep certificates valid and catch expirations before they interrupt service.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {isAdmin ? (
-            <Link href="/admin" className="btn-secondary">
-              <UsersIcon className="h-4 w-4" />
-              Admin console
-            </Link>
-          ) : null}
-          <Link href="/licenses" className="btn-primary">
-            <KeyIcon className="h-4 w-4" />
-            Manage licenses
-          </Link>
-        </div>
+        <Link href="/certificates/new" className="btn-primary">
+          <PlusIcon className="h-4 w-4" />
+          Add certificate
+        </Link>
       </header>
 
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Total licenses"
-          value={total}
-          hint={`${vendors} vendor${vendors === 1 ? "" : "s"} in the portfolio`}
-          icon={KeyIcon}
+          label="Total certificates"
+          value={tracked.length}
+          hint="Active and expired certificates"
+          icon={ClockIcon}
           tone="brand"
         />
         <StatCard
-          label="Active"
-          value={active}
-          hint={`${health}% of the portfolio is healthy`}
-          icon={ActivityIcon}
+          label="Valid"
+          value={valid.length}
+          hint="More than 30 days remaining"
+          icon={CheckCircleIcon}
           tone="emerald"
         />
         <StatCard
           label="Expiring soon"
-          value={expiring}
-          hint="Within the next 30 days"
+          value={expiring.length}
+          hint="Expires within 30 days"
           icon={ClockIcon}
           tone="amber"
         />
         <StatCard
           label="Expired"
-          value={expired}
-          hint={expired > 0 ? "Needs an immediate review" : "Nothing overdue. Nice."}
+          value={expired.length}
+          hint={expired.length ? "Renewal needs attention" : "No expired certificates"}
           icon={AlertIcon}
           tone="rose"
         />
       </section>
 
-      <section className="grid gap-6 lg:grid-cols-5">
-        <div className="lg:col-span-3">
-          <ExpiryChart licenses={licenses} annualSpend={annualSpend} />
-        </div>
-        <div className="lg:col-span-2">
-          <AttentionList licenses={licenses} isAdmin={isAdmin} />
-        </div>
-      </section>
+      <AlertSection
+        title="Expired certificates"
+        description="These certificates have passed their expiry date."
+        certificates={expired}
+        tone="rose"
+      />
+      <AlertSection
+        title="Expiring soon"
+        description="Certificates expiring in the next 30 days."
+        certificates={expiring}
+        tone="amber"
+      />
 
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold text-white">
-              {isAdmin ? "Workspace licenses" : "Your licenses"}
-            </h2>
-            <p className="mt-0.5 text-sm text-slate-500">
-              {isAdmin
-                ? "Every subscription across the workspace, sorted by renewal date."
-                : "Subscriptions assigned to you and when they renew."}
-            </p>
-          </div>
-          <Link
-            href="/licenses"
-            className="btn-ghost text-xs"
-          >
-            <SettingsIcon className="h-4 w-4" />
-            Full view
-          </Link>
-        </div>
-        <LicenseManager
-          licenses={licenses}
-          currentUser={user}
-          users={team}
-          limit={6}
-        />
-      </section>
-
-      <TelegramCard initialChatId={user.telegramChatId} />
+      <div className="flex justify-end">
+        <Link href="/certificates" className="btn-secondary">
+          View certificate inventory
+        </Link>
+      </div>
     </div>
+  );
+}
+
+function AlertSection({
+  title,
+  description,
+  certificates,
+  tone,
+}: {
+  title: string;
+  description: string;
+  certificates: CertificateWithUser[];
+  tone: "rose" | "amber";
+}) {
+  const styles =
+    tone === "rose"
+      ? "border-rose-500/30 bg-rose-500/[0.06] text-rose-300"
+      : "border-amber-400/30 bg-amber-400/[0.06] text-amber-300";
+
+  return (
+    <section className={`rounded-2xl border p-5 sm:p-6 ${styles}`}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="text-base font-semibold">{title}</h2>
+          <p className="mt-1 text-xs text-slate-400">{description}</p>
+        </div>
+        <span className="badge border border-white/10 bg-white/[0.04] text-slate-300">
+          {certificates.length}
+        </span>
+      </div>
+      {certificates.length === 0 ? (
+        <p className="mt-5 text-sm text-slate-500">No {title.toLowerCase()}.</p>
+      ) : (
+        <ul className="mt-4 divide-y divide-white/[0.06]">
+          {certificates.slice(0, 5).map((certificate) => (
+            <li
+              key={certificate.id}
+              className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+            >
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-white">
+                  {certificate.certificateName}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {certificate.issuer} · {certificate.certificateType}
+                  {certificate.userName ? ` · ${certificate.userName}` : ""}
+                </p>
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="text-xs font-medium text-slate-300">
+                  {expiryLabel(daysUntil(certificate.expiresAt))}
+                </p>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Expires {formatDate(certificate.expiresAt)}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

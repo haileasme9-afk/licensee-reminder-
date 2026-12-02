@@ -41,10 +41,10 @@ async function request(path, { method = "GET", cookie, body, headers = {} } = {}
   return { status: response.status, text, json, session, location: response.headers.get("location") };
 }
 
-async function login(email, password) {
+async function login(username, password) {
   const result = await request("/api/auth/login", {
     method: "POST",
-    body: { email, password },
+    body: { username, password },
   });
   return { ...result, cookie: result.session };
 }
@@ -61,11 +61,11 @@ async function main() {
     guarded.status === 307 && guarded.location?.includes("/login")
   );
 
-  const admin = await login("admin@licenseguard.app", "Admin123!");
+  const admin = await login("admin", "admin");
   check("Admin login succeeds", admin.status === 200 && admin.json?.role === "admin");
   check("Admin receives session cookie", Boolean(admin.cookie));
 
-  const badLogin = await login("admin@licenseguard.app", "wrong-password");
+  const badLogin = await login("admin", "wrong-password");
   check("Wrong password is rejected", badLogin.status === 401);
 
   const dashboard = await request("/dashboard", { cookie: admin.cookie });
@@ -126,7 +126,7 @@ async function main() {
   });
   check("Invalid license payload is rejected", invalid.status === 400);
 
-  const user = await login("demo@licenseguard.app", "Demo123!");
+  const user = await login("demo", "Demo123!");
   check("Member login succeeds", user.status === 200 && user.json?.role === "user");
 
   const forbiddenAdmin = await request("/admin", { cookie: user.cookie });
@@ -180,6 +180,7 @@ async function main() {
     cookie: admin.cookie,
     body: {
       name: "Smoke Tester",
+      username: `smoke-${Date.now()}`,
       email: `smoke-${Date.now()}@example.com`,
       password: "SmokePass123!",
       role: "user",

@@ -8,15 +8,15 @@ import {
   KeyIcon,
   UsersIcon,
 } from "@/components/icons";
+import { getCertificateStatus } from "@/lib/certificates";
 import { requireAdmin } from "@/lib/auth";
 import {
   getAdminUsers,
-  getAllLicenses,
+  getAllCertificates,
   getNotificationCounts,
   getRecentNotifications,
-  getSettingsMap,
 } from "@/lib/data";
-import { daysUntil, formatDateTime } from "@/lib/date";
+import { formatDateTime } from "@/lib/date";
 import { getTelegramConfig } from "@/lib/telegram";
 
 export const dynamic = "force-dynamic";
@@ -32,20 +32,18 @@ const statusStyles: Record<string, string> = {
 export default async function AdminPage() {
   const admin = await requireAdmin();
 
-  const [users, licenses, notifications, notificationCounts, settings, telegram] =
+  const [users, certificates, notifications, notificationCounts, telegram] =
     await Promise.all([
       getAdminUsers(),
-      getAllLicenses(),
+      getAllCertificates(),
       getRecentNotifications(20),
       getNotificationCounts(),
-      getSettingsMap(),
       getTelegramConfig(),
     ]);
 
-  const expiring = licenses.filter((license) => {
-    const days = daysUntil(license.expiresAt);
-    return license.status !== "expired" && days >= 0 && days <= 30;
-  }).length;
+  const expiring = certificates.filter(
+    (certificate) => getCertificateStatus(certificate) === "expiring"
+  ).length;
 
   const tokenFromEnv = Boolean(process.env.TELEGRAM_BOT_TOKEN);
   const hasToken = Boolean(telegram.token);
@@ -66,7 +64,7 @@ export default async function AdminPage() {
             Admin console
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-400">
-            Manage members, Telegram delivery and the automated expiry checks for
+            Manage members, Telegram delivery and certificate expiry alerts for
             the whole workspace.
           </p>
         </div>
@@ -97,8 +95,8 @@ export default async function AdminPage() {
           tone="brand"
         />
         <StatCard
-          label="Licenses"
-          value={licenses.length}
+          label="Certificates"
+          value={certificates.length}
           hint="Across every member"
           icon={KeyIcon}
           tone="cyan"
@@ -160,7 +158,7 @@ export default async function AdminPage() {
                   <tr className="border-b border-white/[0.06]">
                     <th className="table-head">Time</th>
                     <th className="table-head">Recipient</th>
-                    <th className="table-head">License</th>
+                    <th className="table-head">Certificate</th>
                     <th className="table-head">Channel</th>
                     <th className="table-head">Status</th>
                     <th className="table-head">Detail</th>
@@ -179,7 +177,7 @@ export default async function AdminPage() {
                         {notification.userEmail ?? "—"}
                       </td>
                       <td className="table-cell text-xs text-slate-300">
-                        {notification.productName ?? "Deleted license"}
+                        {notification.certificateName ?? "Deleted certificate"}
                       </td>
                       <td className="table-cell text-xs capitalize text-slate-400">
                         {notification.channel}

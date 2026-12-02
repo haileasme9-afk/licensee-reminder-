@@ -8,6 +8,8 @@ import {
   LayoutIcon,
   KeyIcon,
   LogoutIcon,
+  ActivityIcon,
+  PlusIcon,
   SettingsIcon,
   UsersIcon,
 } from "@/components/icons";
@@ -19,7 +21,10 @@ export default function Sidebar({ user }: { user: SessionUser }) {
 
   const links = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutIcon },
-    { href: "/licenses", label: "Licenses", icon: KeyIcon },
+    { href: "/certificates/new", label: "Add Certificate", icon: PlusIcon },
+    { href: "/certificates", label: "Certificate Inventory", icon: KeyIcon },
+    { href: "/reports", label: "Reports", icon: ActivityIcon },
+    { href: "/settings", label: "Settings", icon: SettingsIcon },
     ...(user.role === "admin"
       ? [{ href: "/admin", label: "Admin console", icon: UsersIcon }]
       : []),

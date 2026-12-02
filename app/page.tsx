@@ -19,9 +19,9 @@ import {
 const features = [
   {
     icon: KeyIcon,
-    title: "One inventory for every license",
+    title: "One inventory for every certificate",
     description:
-      "Track product, vendor, seats, annual cost and renewal dates. License keys stay safe behind authenticated access.",
+      "Track certificate type, issuer, serial number, and validity dates in one secure inventory.",
   },
   {
     icon: BellIcon,
@@ -33,19 +33,19 @@ const features = [
     icon: LayoutIcon,
     title: "A dashboard people open",
     description:
-      "Active versus expired, 30-day warnings and a six-month renewal timeline. No spreadsheet archaeology required.",
+      "Valid, expiring, and expired certificates at a glance, with a clear 30-day warning window.",
   },
   {
     icon: UsersIcon,
     title: "Roles for real teams",
     description:
-      "Admins manage members, assign licenses and configure delivery. Members see exactly what belongs to them.",
+      "Admins manage members, assign certificates, and configure alert delivery for their workspace.",
   },
   {
     icon: RefreshIcon,
     title: "Automated daily checks",
     description:
-      "A Vercel Cron job sweeps every license at 09:00 UTC, flips expired statuses and queues the right reminders.",
+      "A Vercel Cron job checks certificate expiry dates daily and queues reminders before they lapse.",
   },
   {
     icon: LockIcon,
@@ -58,9 +58,9 @@ const features = [
 const steps = [
   {
     number: "01",
-    title: "Add your licenses",
+    title: "Add your certificates",
     description:
-      "Enter the product, expiry date and optional cost. Takes about twenty seconds per subscription.",
+      "Record the certificate name, issuer, type, serial number, and validity dates.",
   },
   {
     number: "02",
@@ -72,7 +72,7 @@ const steps = [
     number: "03",
     title: "Forget about deadlines",
     description:
-      "Every morning LicenseGuard reports what is expiring, so renewals happen before anything breaks.",
+      "Every morning LicenseGuard reports certificates approaching expiry, before service is interrupted.",
   },
 ];
 
@@ -111,11 +111,11 @@ export default function HomePage() {
             <div className="animate-fade-up">
               <span className="badge border border-brand-500/25 bg-brand-500/10 text-brand-300">
                 <SparklesIcon className="h-3.5 w-3.5" />
-                Never miss a renewal
+                Never miss a certificate expiry
               </span>
 
               <h1 className="mt-6 text-4xl font-semibold leading-[1.08] tracking-tight text-white sm:text-5xl xl:text-6xl">
-                Every license.
+                Every certificate.
                 <br />
                 Every deadline.
                 <br />
@@ -123,9 +123,9 @@ export default function HomePage() {
               </h1>
 
               <p className="mt-6 max-w-xl text-base leading-relaxed text-slate-400">
-                LicenseGuard is a focused workspace for software subscriptions:
-                track expiry dates, keep the team aligned and get a Telegram
-                reminder before anything lapses.
+                LicenseGuard is a focused workspace for digital certificates:
+                track issuers and validity dates, keep the team aligned, and
+                get a Telegram reminder before anything expires.
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -153,12 +153,6 @@ export default function HomePage() {
                 </span>
               </div>
 
-              <p className="mt-6 text-[11px] text-slate-600">
-                Demo admin:{" "}
-                <span className="font-mono text-slate-400">
-                  admin@licenseguard.app / Admin123!
-                </span>
-              </p>
             </div>
 
             <div className="relative mx-auto w-full max-w-lg animate-fade-up">
@@ -192,7 +186,7 @@ export default function HomePage() {
 
                     <div className="grid grid-cols-3 gap-2">
                       {[
-                        { label: "Tracked", value: "11", tone: "text-white" },
+                        { label: "Certificates", value: "11", tone: "text-white" },
                         { label: "Expiring", value: "4", tone: "text-amber-300" },
                         { label: "Expired", value: "1", tone: "text-rose-300" },
                       ].map((stat) => (
@@ -223,22 +217,22 @@ export default function HomePage() {
                     <div className="space-y-2">
                       {[
                         {
-                          name: "Figma Professional",
-                          meta: "Figma · 8 seats",
+                          name: "SSL Certificate — acme.example",
+                          meta: "Let’s Encrypt · SSL/TLS",
                           badge: "3 days left",
                           tone:
                             "border-orange-500/25 bg-orange-500/10 text-orange-300",
                         },
                         {
-                          name: "Adobe Creative Cloud",
-                          meta: "Adobe · 12 seats",
+                          name: "API Gateway Certificate",
+                          meta: "DigiCert · SSL/TLS",
                           badge: "9 days left",
                           tone:
                             "border-amber-400/25 bg-amber-400/10 text-amber-300",
                         },
                         {
-                          name: "Microsoft 365",
-                          meta: "Microsoft · 25 seats",
+                          name: "Mail Security Certificate",
+                          meta: "Sectigo · S/MIME",
                           badge: "18 days left",
                           tone:
                             "border-emerald-500/25 bg-emerald-500/10 text-emerald-300",
@@ -276,7 +270,7 @@ export default function HomePage() {
                   <p className="text-[10px] font-semibold text-white">
                     Telegram alert sent
                   </p>
-                  <p className="text-[9px] text-slate-500">4 licenses expiring</p>
+                  <p className="text-[9px] text-slate-500">4 certificates expiring</p>
                 </div>
               </div>
             </div>
@@ -292,11 +286,11 @@ export default function HomePage() {
               Everything you need
             </p>
             <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-              Built around the renewal date
+              Built around certificate validity
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-slate-400">
               Not another asset tracker. Just the handful of things that stop a
-              license from quietly expiring.
+              certificate from quietly expiring.
             </p>
           </div>
 
@@ -411,11 +405,11 @@ export default function HomePage() {
 
             <div className="relative">
               <h2 className="mx-auto max-w-2xl text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                Your next expired license is a reminder away.
+                Your next certificate expiry is a reminder away.
               </h2>
               <p className="mx-auto mt-3 max-w-xl text-sm text-slate-300/80">
-                Sign in with the demo account, add a license and watch the
-                dashboard update instantly.
+                Sign in to manage your certificates and see renewal status at a
+                glance.
               </p>
               <div className="mt-8 flex flex-wrap justify-center gap-3">
                 <Link href="/login" className="btn-primary px-6 py-3">

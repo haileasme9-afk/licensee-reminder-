@@ -37,6 +37,7 @@ export default function UserManager({
   const [addOpen, setAddOpen] = useState(false);
   const [form, setForm] = useState({
     name: "",
+    username: "",
     email: "",
     password: "",
     role: "user",
@@ -58,6 +59,7 @@ export default function UserManager({
   function openAdd() {
     setForm({
       name: "",
+      username: "",
       email: "",
       password: "",
       role: "user",
@@ -69,8 +71,13 @@ export default function UserManager({
 
   async function createUser() {
     setFormError(null);
-    if (!form.name.trim() || !form.email.trim() || !form.password) {
-      setFormError("Name, email and password are required.");
+    if (
+      !form.name.trim() ||
+      !form.username.trim() ||
+      !form.email.trim() ||
+      !form.password
+    ) {
+      setFormError("Name, username, email and password are required.");
       return;
     }
     if (form.password.length < 8) {
@@ -85,6 +92,7 @@ export default function UserManager({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: form.name.trim(),
+          username: form.username.trim(),
           email: form.email.trim(),
           password: form.password,
           role: form.role,
@@ -184,7 +192,7 @@ export default function UserManager({
               <tr className="border-b border-white/[0.06]">
                 <th className="table-head">Member</th>
                 <th className="table-head">Role</th>
-                <th className="table-head">Licenses</th>
+                <th className="table-head">Certificates</th>
                 <th className="table-head">Telegram</th>
                 <th className="table-head">Joined</th>
                 <th className="table-head text-right">Actions</th>
@@ -211,6 +219,7 @@ export default function UserManager({
                           ) : null}
                         </p>
                         <p className="truncate text-xs text-slate-500">{user.email}</p>
+                        <p className="truncate text-xs text-slate-600">@{user.username}</p>
                       </div>
                     </div>
                   </td>
@@ -230,7 +239,7 @@ export default function UserManager({
                       <option value="admin">Admin</option>
                     </select>
                   </td>
-                  <td className="table-cell text-slate-400">{user.licenseCount}</td>
+                  <td className="table-cell text-slate-400">{user.certificateCount}</td>
                   <td className="table-cell">
                     {user.telegramChatId ? (
                       <span className="font-mono text-xs text-slate-400">
@@ -343,7 +352,25 @@ export default function UserManager({
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <label className="label" htmlFor="newUsername">
+                Username *
+              </label>
+              <input
+                id="newUsername"
+                className="input"
+                value={form.username}
+                onChange={(event) =>
+                  setForm((previous) => ({
+                    ...previous,
+                    username: event.target.value,
+                  }))
+                }
+                placeholder="jamie.rivera"
+                autoComplete="username"
+              />
+            </div>
             <div>
               <label className="label" htmlFor="newPassword">
                 Temporary password *
@@ -428,7 +455,7 @@ export default function UserManager({
       >
         <p className="text-sm text-slate-400">
           <span className="font-medium text-white">{deleteTarget?.name}</span> and
-          all {deleteTarget?.licenseCount ?? 0} of their licenses will be deleted
+          all {deleteTarget?.certificateCount ?? 0} of their certificates will be deleted
           permanently.
         </p>
       </Modal>

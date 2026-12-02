@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { hashPassword } from "@/lib/auth";
 import { sql } from "@/lib/db";
-import { cleanText, isEmail } from "@/lib/validate";
+import { cleanText, isEmail, isUsername } from "@/lib/validate";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -19,14 +19,21 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
     const name = cleanText(body?.name, 80);
+    const username = cleanText(body?.username, 32)?.toLowerCase() ?? "";
     const email =
       typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
     const password = typeof body?.password === "string" ? body.password : "";
     const role = body?.role === "admin" ? "admin" : "user";
 
-    if (!name || !email || !password) {
+    if (!name || !username || !email || !password) {
       return NextResponse.json(
-        { error: "Name, email and password are required." },
+        { error: "Name, username, email and password are required." },
+        { status: 400 }
+      );
+    }
+    if (!isUsername(username)) {
+      return NextResponse.json(
+        { error: "Username must be 3-32 letters, numbers, dots, underscores or hyphens." },
         { status: 400 }
       );
     }
@@ -42,16 +49,16 @@ export async function POST(request: Request) {
 
     const passwordHash = await hashPassword(password);
     const rows = (await sql`
-      insert into users (name, email, password_hash, role, telegram_chat_id)
-      values (${name}, ${email}, ${passwordHash}, ${role}, ${cleanText(body?.telegramChatId, 64)})
-      returning id, name, email, role, telegram_chat_id, created_at
+      insert into users (username, name, email, password_hash, role, telegram_chat_id)
+      values (${username}, ${name}, ${email}, ${passwordHash}, ${role}, ${cleanText(body?.telegramChatId, 64)})
+      returning id, username, name, email, role, telegram_chat_id, created_at
     `) as any[];
 
     return NextResponse.json({ ok: true, user: rows[0] }, { status: 201 });
   } catch (error) {
     if ((error as { code?: string }).code === "23505") {
       return NextResponse.json(
-        { error: "An account with that email already exists." },
+        { error: "That username or email is already in use." },
         { status: 409 }
       );
     }

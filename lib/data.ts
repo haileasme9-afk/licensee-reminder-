@@ -2,6 +2,8 @@ import { sql } from "./db";
 import { toDateOnly, toISO } from "./date";
 import type {
   AdminUserRow,
+  Certificate,
+  CertificateWithUser,
   License,
   LicenseStatus,
   LicenseWithUser,
@@ -32,6 +34,47 @@ export function mapLicense(row: Row): License {
   };
 }
 
+export function mapCertificate(row: Row): Certificate {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    certificateName: row.certificate_name,
+    issuer: row.issuer,
+    certificateType: row.certificate_type ?? "SSL/TLS",
+    serialNumber: row.serial_number ?? null,
+    startsAt: toDateOnly(row.starts_at),
+    expiresAt: toDateOnly(row.expires_at) ?? "",
+    notes: row.notes ?? null,
+    status: row.status === "archived" ? "archived" : "active",
+    lastNotifiedAt: toISO(row.last_notified_at),
+    createdAt: toISO(row.created_at) ?? "",
+    updatedAt: toISO(row.updated_at) ?? "",
+  };
+}
+
+export async function getCertificatesForUser(userId: string): Promise<Certificate[]> {
+  const rows = (await sql`
+    select * from certificates
+    where user_id = ${userId}
+    order by expires_at asc
+  `) as Row[];
+  return rows.map(mapCertificate);
+}
+
+export async function getAllCertificates(): Promise<CertificateWithUser[]> {
+  const rows = (await sql`
+    select c.*, u.name as user_name, u.email as user_email
+    from certificates c
+    join users u on u.id = c.user_id
+    order by c.expires_at asc
+  `) as Row[];
+  return rows.map((row) => ({
+    ...mapCertificate(row),
+    userName: row.user_name ?? "Unknown",
+    userEmail: row.user_email ?? "",
+  }));
+}
+
 export async function getLicensesForUser(userId: string): Promise<License[]> {
   const rows = (await sql`
     select * from licenses
@@ -60,25 +103,31 @@ export async function getLicenseById(id: string): Promise<License | null> {
   return rows[0] ? mapLicense(rows[0]) : null;
 }
 
+export async function getCertificateById(id: string): Promise<Certificate | null> {
+  const rows = (await sql`select * from certificates where id = ${id} limit 1`) as Row[];
+  return rows[0] ? mapCertificate(rows[0]) : null;
+}
+
 export async function getAdminUsers(): Promise<AdminUserRow[]> {
   const rows = (await sql`
     select
-      u.id, u.email, u.name, u.role, u.telegram_chat_id, u.created_at,
-      count(l.id)::int as license_count
+      u.id, u.username, u.email, u.name, u.role, u.telegram_chat_id, u.created_at,
+      count(c.id)::int as certificate_count
     from users u
-    left join licenses l on l.user_id = u.id
+    left join certificates c on c.user_id = u.id
     group by u.id
     order by u.created_at asc
   `) as Row[];
 
   return rows.map((row) => ({
     id: row.id,
+    username: row.username,
     email: row.email,
     name: row.name,
     role: row.role as Role,
     telegramChatId: row.telegram_chat_id ?? null,
     createdAt: toISO(row.created_at) ?? "",
-    licenseCount: Number(row.license_count ?? 0),
+    certificateCount: Number(row.certificate_count ?? 0),
   }));
 }
 
@@ -86,19 +135,20 @@ export async function getRecentNotifications(limit = 25): Promise<NotificationRo
   const rows = (await sql`
     select
       n.*,
-      l.product_name,
+      coalesce(c.certificate_name, l.product_name) as certificate_name,
       u.email as user_email
     from notifications n
+    left join certificates c on c.id = n.certificate_id
     left join licenses l on l.id = n.license_id
-    left join users u on u.id = l.user_id
+    left join users u on u.id = coalesce(c.user_id, l.user_id)
     order by n.created_at desc
     limit ${limit}
   `) as Row[];
 
   return rows.map((row) => ({
     id: row.id,
-    licenseId: row.license_id ?? null,
-    productName: row.product_name ?? null,
+    certificateId: row.certificate_id ?? null,
+    certificateName: row.certificate_name ?? null,
     userEmail: row.user_email ?? null,
     channel: row.channel ?? "telegram",
     status: row.status ?? "sent",

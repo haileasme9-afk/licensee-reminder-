@@ -8,6 +8,9 @@ import {
   LayoutIcon,
   KeyIcon,
   LogoutIcon,
+  ActivityIcon,
+  PlusIcon,
+  SettingsIcon,
   UsersIcon,
 } from "@/components/icons";
 import { signOut } from "@/lib/client";
@@ -18,7 +21,10 @@ export default function MobileNav({ user }: { user: SessionUser }) {
 
   const links = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutIcon },
-    { href: "/licenses", label: "Licenses", icon: KeyIcon },
+    { href: "/certificates/new", label: "Add Certificate", icon: PlusIcon },
+    { href: "/certificates", label: "Certificates", icon: KeyIcon },
+    { href: "/reports", label: "Reports", icon: ActivityIcon },
+    { href: "/settings", label: "Settings", icon: SettingsIcon },
     ...(user.role === "admin"
       ? [{ href: "/admin", label: "Admin", icon: UsersIcon }]
       : []),
@@ -28,7 +34,7 @@ export default function MobileNav({ user }: { user: SessionUser }) {
     <div className="sticky top-0 z-40 border-b border-white/[0.06] bg-ink-950/80 backdrop-blur lg:hidden">
       <div className="flex items-center justify-between px-4 py-3">
         <Logo size="sm" />
-        <div className="flex items-center gap-1">
+        <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
           {links.map((link) => {
             const active =
               pathname === link.href ||

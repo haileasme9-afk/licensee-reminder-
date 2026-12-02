@@ -1,6 +1,6 @@
 # 🛡️ LicenseGuard
 
-A license expiry monitoring app: track software subscriptions, see renewal dates on a dashboard, and get Telegram alerts before anything lapses.
+A certificate expiry monitoring app: track issuers, validity dates and ownership, and get Telegram alerts before certificates lapse.
 
 Built with **Next.js 15 (App Router)**, **TypeScript**, **Tailwind CSS**, **Neon PostgreSQL** and the **Telegram Bot API**. Deploys to **Vercel** with a daily cron job.
 
@@ -9,45 +9,52 @@ Built with **Next.js 15 (App Router)**, **TypeScript**, **Tailwind CSS**, **Neon
 ## ✨ Features
 
 - **Authentication** — email + password, bcrypt hashing, signed HTTP-only session cookies, middleware-protected routes.
-- **Beautiful dashboard** — KPI cards (total / active / expiring / expired), six-month renewal chart, annual spend, "needs attention" list, live search, filters and sorting.
-- **License management** — add, edit and delete licenses with product, vendor, key, seats, cost, purchase date, expiry date and notes. Admins can assign licenses to any member.
-- **Admin console** — members list with roles, license counts, Telegram chat IDs, create/delete members, promote/demote admins, notification log and a manual expiry-check trigger.
-- **Telegram notifications** — configure the bot token + chat ID from the UI (or env vars), send a test message, and receive a daily report for licenses inside your warning window (default 30 days).
+- **Certificate dashboard** — validity summaries and upcoming/expired certificates, with live search, filters and sorting.
+- **Certificate management** — add, edit, archive and delete certificates with issuer, type, serial/domain, validity dates and notes. Admins can assign certificates to any member.
+- **Admin console** — members list with roles, certificate counts, Telegram chat IDs, create/delete members, promote/demote admins, notification log and a manual expiry-check trigger.
+- **Telegram notifications** — configure the bot token + chat ID from the UI (or env vars), send a test message, and receive expiry alerts during your warning window (default 30 days).
 - **Automation** — `/api/cron/check` protected by `CRON_SECRET`, scheduled daily at 09:00 UTC via `vercel.json`.
-- **Per-user alerts** — each member can save their own Telegram chat ID from the dashboard.
+- **Per-user alerts and recovery** — each member can save their Telegram chat ID in Settings for alerts and password recovery.
 
 ---
 
 ## 🚀 Local development
 
-Requirements: **Node.js 20+** and a Neon PostgreSQL database.
+Requirements: **Node.js 20.9+**, npm and a Neon PostgreSQL database.
 
-```bash
+Run these commands in PowerShell from the project folder:
+
+```powershell
 # 1. Install dependencies
 npm install
 
-# 2. Configure environment
-cp .env.example .env.local
-# then edit .env.local and paste your DATABASE_URL + secrets
+# 2. Create and edit your local environment file
+Copy-Item .env.example .env.local
+notepad .env.local
+# Set DATABASE_URL to your Neon pooled connection string.
+# Generate separate AUTH_SECRET and CRON_SECRET values with:
+node -p "require('node:crypto').randomBytes(32).toString('hex')"
 
-# 3. Create tables + seed demo data
+# 3. Create tables and seed local demo data
 npm run db:init
 
 # 4. Start the app
 npm run dev
 ```
 
-Open **http://localhost:3000**.
+Open **http://localhost:3000**. Keep `SEED_DEMO_DATA="true"` only when `DATABASE_URL` points to a local/development database. `.env.local` is ignored by Git.
 
-### Demo accounts
+### Local admin sign-in
 
-| Role  | Email                   | Password    |
-| ----- | ----------------------- | ----------- |
-| Admin | `admin@licenseguard.app` | `Admin123!` |
-| User  | `demo@licenseguard.app`  | `Demo123!`  |
-| User  | `priya@acme.io`          | `User1234!` |
+| Username | Password |
+| -------- | -------- |
+| `admin`  | `admin`  |
 
-> The login page has one-click demo buttons.
+These defaults are created only when you initialize a local development database with `SEED_DEMO_DATA="true"`. Never use them on Vercel; production requires a custom password.
+
+### Password recovery
+
+The sign-in page can send an 8-digit, 10-minute password reset code to the Telegram chat already linked to the account in **Settings**. Users must start the workspace bot and save their numeric chat ID before they need recovery. The app does not send reset codes to arbitrary Telegram usernames. Requests are rate limited, codes can be used once, and a successful reset signs out existing sessions.
 
 ---
 
@@ -56,11 +63,16 @@ Open **http://localhost:3000**.
 | Variable | Required | Description |
 | --- | --- | --- |
 | `DATABASE_URL` | ✅ | Neon pooled PostgreSQL connection string (`sslmode=require`). |
-| `AUTH_SECRET` | ✅ | Secret used to sign session JWTs. Generate with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. |
-| `CRON_SECRET` | ✅ | Bearer token that protects `/api/cron/check`. |
+| `AUTH_SECRET` | ✅ | Secret used to sign session JWTs. Generate with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. |
+| `CRON_SECRET` | ✅ | Bearer token that protects `/api/cron/check`; use a separate random value. |
+| `SEED_DEMO_DATA` | Local only | Set to `true` for demo accounts/data on a development database. Leave unset or set to `false` for production. |
+| `INITIAL_ADMIN_NAME` | DB setup only | Name for the first production admin; use when `SEED_DEMO_DATA` is not `true`. |
+| `INITIAL_ADMIN_EMAIL` | DB setup only | Email for the first production admin. |
+| `INITIAL_ADMIN_USERNAME` | DB setup only | Username for the first production admin; defaults to `admin`. |
+| `INITIAL_ADMIN_PASSWORD` | DB setup only | First admin password, at least 12 characters. Do not add these bootstrap values to Vercel. |
 | `TELEGRAM_BOT_TOKEN` | — | Optional. Overrides the token saved in the admin UI. |
 | `TELEGRAM_CHAT_ID` | — | Optional default chat ID. Overrides the admin UI value. |
-| `NEXT_PUBLIC_APP_URL` | — | Public URL used in Telegram message links (e.g. `https://your-app.vercel.app`). |
+| `NEXT_PUBLIC_APP_URL` | — | Optional public URL used in Telegram message links (e.g. `https://your-app.vercel.app`). Vercel provides a URL automatically if omitted. |
 
 `.env.local` is git-ignored. Never commit real credentials.
 
@@ -76,8 +88,8 @@ Open **http://localhost:3000**.
    - paste the default chat ID,
    - set the warning window (days before expiry),
    - click **Save settings**, then **Send test message**.
-5. Each member can optionally paste their own chat ID on the dashboard so alerts go to them directly.
-6. The daily cron sends one report per member with all licenses inside the warning window. Alerts are deduplicated per license per day.
+5. Each member can paste their own chat ID in **Settings** so alerts and password recovery codes go to that linked chat.
+6. The daily cron sends certificate expiry alerts for records inside the warning window. Alerts are deduplicated per certificate per day.
 
 ---
 
@@ -87,13 +99,27 @@ Open **http://localhost:3000**.
 
 1. Push this folder to GitHub/GitLab.
 2. In Vercel: **Add New → Project**, import the repository.
-3. Add the environment variables from the table above (use the **production** Neon connection string).
-4. Deploy. Vercel detects Next.js automatically.
-5. The daily cron defined in `vercel.json` is registered on deploy. On the Hobby plan, crons run once per day — `0 9 * * *` is valid.
-6. After the first deploy, run the DB init script once against Neon:
-   ```bash
-   npm run db:init
+3. In **Settings → Environment Variables**, add `DATABASE_URL`, `AUTH_SECRET`, and `CRON_SECRET` for Production. Use a separate Neon database for Preview deployments if you enable them. Add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` only if you want environment-level Telegram defaults.
+4. Generate separate, long random values for `AUTH_SECRET` and `CRON_SECRET`; never use the demo credentials or commit secrets.
+5. Deploy. Vercel detects Next.js automatically. Select **Node.js 20.x** in the project settings.
+6. Initialize the production database once, from your local machine, without demo records:
+   ```powershell
+   vercel login
+   vercel link
+   vercel env pull .env.production.local --environment=production
+   notepad .env.production.local
    ```
+   Add `SEED_DEMO_DATA="false"` and temporary values for `INITIAL_ADMIN_NAME="Asmelash Haile"`, `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_USERNAME="admin"`, and a unique `INITIAL_ADMIN_PASSWORD` of at least 12 characters to `.env.production.local`. Then run:
+   ```powershell
+   node --env-file=.env.production.local scripts/init-db.mjs
+   node --env-file=.env.production.local scripts/check-db.mjs
+   ```
+   Remove the temporary `INITIAL_ADMIN_*` lines from `.env.production.local` after initialization; the file is Git-ignored. Do not use the development database or enable `SEED_DEMO_DATA` for this step.
+   If this database already contains the published demo accounts, change or remove their passwords before making the deployment public; initialization does not delete existing accounts.
+7. Redeploy if you changed any Vercel environment variables after the initial deployment.
+
+For an existing production database, run `scripts/init-db.mjs` against its environment before deploying an app update that adds schema changes. The script applies idempotent migrations and keeps the existing admin credentials unchanged when `INITIAL_ADMIN_*` values are omitted. Never set `SEED_DEMO_DATA="true"` for production.
+8. The daily cron in `vercel.json` runs at 09:00 UTC. Vercel sends the `CRON_SECRET` as a bearer token. Hobby supports daily schedules.
 
 ### Option B — Vercel CLI
 
@@ -101,11 +127,13 @@ Open **http://localhost:3000**.
 npm i -g vercel
 vercel login
 vercel link
-vercel env add DATABASE_URL
-vercel env add AUTH_SECRET
-vercel env add CRON_SECRET
+vercel env add DATABASE_URL production
+vercel env add AUTH_SECRET production
+vercel env add CRON_SECRET production
 vercel --prod
 ```
+
+To test a production build locally, keep `.env.local` pointed at your development database, then run `npm run build` followed by `npm run start`. Never point local development at your production database.
 
 ---
 
@@ -113,11 +141,12 @@ vercel --prod
 
 | Method | Route | Access | Purpose |
 | --- | --- | --- | --- |
-| `POST` | `/api/auth/login` | public | Sign in, sets session cookie. |
-| `POST` | `/api/auth/register` | public | Self-service member signup. |
+| `POST` | `/api/auth/login` | public | Sign in with username and password; sets session cookie. |
 | `POST` | `/api/auth/logout` | user | Clear session. |
-| `GET/POST` | `/api/licenses` | user | List / create licenses. |
-| `PATCH/DELETE` | `/api/licenses/[id]` | owner or admin | Update / delete a license. |
+| `POST` | `/api/auth/password-reset/request` | public | Send a one-time reset code to the account's linked Telegram chat. |
+| `POST` | `/api/auth/password-reset/verify` | public | Verify a reset code and set a new password. |
+| `GET/POST` | `/api/certificates` | user | List / create certificates. |
+| `PATCH/DELETE` | `/api/certificates/[id]` | owner or admin | Update / delete a certificate. |
 | `PATCH` | `/api/account/telegram` | user | Save personal Telegram chat ID. |
 | `POST` | `/api/admin/users` | admin | Create member. |
 | `PATCH/DELETE` | `/api/admin/users/[id]` | admin | Role change / delete member. |
@@ -130,12 +159,14 @@ vercel --prod
 
 ## 🗄️ Database schema
 
-- `users` — accounts, bcrypt password hash, role (`admin` / `user`), Telegram chat ID.
-- `licenses` — product, vendor, key, seats, cost, currency, purchase/expiry dates, status, last notification timestamp.
+- `users` — accounts, unique username, email, bcrypt password hash, role (`admin` / `user`), Telegram chat ID, session version.
+- `password_reset_requests` — short-lived, hashed reset codes and rate-limit records.
+- `certificates` — owner, name, issuer, type, serial/domain, validity dates, status, last notification timestamp.
 - `notifications` — delivery audit log (`sent` / `failed` / `skipped`).
 - `app_settings` — key/value store for the Telegram bot token, default chat ID and warning window.
+- `licenses` — legacy records are retained for existing databases; the current tracker uses `certificates`.
 
-Tables are created idempotently by `scripts/init-db.mjs` (safe to re-run; demo data is only seeded when the licenses table is empty).
+Tables are created idempotently by `scripts/init-db.mjs`. Set `SEED_DEMO_DATA="true"` only for a local development database to seed local accounts and sample data. This creates the local `admin` / `admin` account. Otherwise, provide `INITIAL_ADMIN_NAME`, `INITIAL_ADMIN_EMAIL`, and a unique `INITIAL_ADMIN_PASSWORD` (at least 12 characters) to create or reset the initial admin; the username defaults to `admin`. Do not store these bootstrap values in Vercel's runtime environment. Existing accounts are not automatically removed.
 
 ---
 

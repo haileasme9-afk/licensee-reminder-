@@ -38,8 +38,8 @@ export default function TelegramCard({
       setFeedback({
         type: "success",
         text: chatId.trim()
-          ? "Saved. Renewal alerts will be sent to this Telegram chat."
-          : "Removed. You'll no longer receive personal Telegram alerts.",
+          ? "Saved. Certificate alerts and recovery codes can be sent to this Telegram chat."
+          : "Removed. You'll no longer receive personal Telegram alerts or recovery codes.",
       });
     } catch {
       setFeedback({ type: "error", text: "Network error — try again." });
@@ -56,10 +56,10 @@ export default function TelegramCard({
         </span>
         <div>
           <h2 className="text-base font-semibold text-white">
-            Telegram notifications
+            Telegram connection
           </h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            Get a chat message before a license expires — no email required.
+            Receive certificate expiry alerts and password recovery codes here.
           </p>
         </div>
       </div>
@@ -90,7 +90,7 @@ export default function TelegramCard({
 
         <div>
           <label className="label" htmlFor="telegramChatId">
-            Your Telegram chat ID
+            Linked Telegram chat ID
           </label>
           <div className="flex gap-2">
             <input
@@ -125,8 +125,8 @@ export default function TelegramCard({
             </p>
           ) : (
             <p className="mt-2 text-[11px] text-slate-600">
-              Alerts are sent once a day while a license is inside the warning
-              window.
+              Expiry alerts are sent once a day during the warning window. Password
+              recovery codes are sent only to this linked chat.
             </p>
           )}
         </div>

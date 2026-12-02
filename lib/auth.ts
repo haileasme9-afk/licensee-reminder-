@@ -17,10 +17,18 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
 }
 
 export async function createSession(user: SessionUser): Promise<void> {
+  const rows = (await sql`
+    select session_version from users where id = ${user.id} limit 1
+  `) as Array<{ session_version: number }>;
+  if (!rows[0]) {
+    throw new Error("Cannot create a session for a missing user.");
+  }
+
   const token = await new SignJWT({
     email: user.email,
     name: user.name,
     role: user.role,
+    sessionVersion: Number(rows[0].session_version),
   })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(user.id)
@@ -66,23 +74,29 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
     if (!id) return null;
 
     const rows = (await sql`
-      select id, email, name, role, telegram_chat_id
+      select id, username, email, name, role, telegram_chat_id, session_version
       from users
       where id = ${id}
       limit 1
     `) as Array<{
       id: string;
+      username: string;
       email: string;
       name: string;
       role: Role;
       telegram_chat_id: string | null;
+      session_version: number;
     }>;
 
     const user = rows[0];
     if (!user) return null;
+    const tokenSessionVersion =
+      typeof payload.sessionVersion === "number" ? payload.sessionVersion : 0;
+    if (tokenSessionVersion !== Number(user.session_version)) return null;
 
     return {
       id: user.id,
+      username: user.username,
       email: user.email,
       name: user.name,
       role: user.role,
