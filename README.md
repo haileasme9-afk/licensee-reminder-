@@ -42,7 +42,7 @@ npm run db:init
 npm run dev
 ```
 
-Open **http://localhost:3000**. Keep `SEED_DEMO_DATA="true"` only when `DATABASE_URL` points to a local/development database. `.env.local` is ignored by Git.
+Open **http://localhost:3000** to go directly to the sign-in page. In local development, the sign-in form is prefilled with the demo admin credentials below. Keep `SEED_DEMO_DATA="true"` only when `DATABASE_URL` points to a local/development database. `.env.local` is ignored by Git.
 
 ### Local admin sign-in
 
@@ -50,7 +50,7 @@ Open **http://localhost:3000**. Keep `SEED_DEMO_DATA="true"` only when `DATABASE
 | -------- | -------- |
 | `admin`  | `admin`  |
 
-These defaults are created only when you initialize a local development database with `SEED_DEMO_DATA="true"`. Never use them on Vercel; production requires a custom password.
+These defaults are created only when you initialize a local development database with `SEED_DEMO_DATA="true"`. They are prefilled only in local development and are rejected in production. For Vercel, initialize the database with a unique password of at least 12 characters as described below.
 
 ### Password recovery
 

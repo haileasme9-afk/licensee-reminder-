@@ -8,9 +8,13 @@ export default function LoginForm({ next }: { next?: string }) {
   const [screen, setScreen] = useState<"sign-in" | "request-code" | "reset-password">(
     "sign-in"
   );
-  const [username, setUsername] = useState("");
+  const [username, setUsername] = useState(
+    process.env.NODE_ENV === "development" ? "admin" : ""
+  );
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [password, setPassword] = useState(
+    process.env.NODE_ENV === "development" ? "admin" : ""
+  );
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);

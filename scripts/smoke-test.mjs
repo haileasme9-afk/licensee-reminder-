@@ -53,7 +53,10 @@ async function main() {
   console.log(`\nLicenseGuard smoke test · ${BASE}\n`);
 
   const home = await request("/");
-  check("Home page renders", home.status === 200 && home.text.includes("Zero surprises"));
+  check(
+    "Home page redirects to login",
+    home.status === 307 && home.location?.includes("/login")
+  );
 
   const guarded = await request("/dashboard");
   check(
