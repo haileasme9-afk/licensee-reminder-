@@ -22,10 +22,6 @@ export default async function LoginPage({
 
   return (
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden px-5 py-10 sm:px-8">
-      <div
-        aria-hidden="true"
-        className="tech-pattern pointer-events-none absolute inset-0"
-      />
       <div className="pointer-events-none absolute -left-24 top-10 h-72 w-72 rounded-full bg-brand-600/20 blur-[100px] motion-safe:animate-float" />
       <div
         className="pointer-events-none absolute -bottom-20 -right-20 h-80 w-80 rounded-full bg-cyan-400/10 blur-[110px] motion-safe:animate-float"
