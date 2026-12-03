@@ -14,21 +14,54 @@ import {
   UsersIcon,
 } from "@/components/icons";
 import { signOut } from "@/lib/client";
+import { hasPageAccess } from "@/lib/page-access";
 import type { SessionUser } from "@/lib/types";
 
 export default function Sidebar({ user }: { user: SessionUser }) {
   const pathname = usePathname();
 
   const links = [
-    { href: "/dashboard", label: "Dashboard", icon: LayoutIcon },
-    { href: "/certificates/new", label: "Add Certificate", icon: PlusIcon },
-    { href: "/certificates", label: "Certificate Inventory", icon: KeyIcon },
-    { href: "/reports", label: "Reports", icon: ActivityIcon },
-    { href: "/settings", label: "Settings", icon: SettingsIcon },
+    {
+      href: "/dashboard",
+      label: "Dashboard",
+      icon: LayoutIcon,
+      permission: "dashboard" as const,
+    },
+    {
+      href: "/certificates/new",
+      label: "Add Certificate",
+      icon: PlusIcon,
+      permission: "add_certificate" as const,
+    },
+    {
+      href: "/certificates",
+      label: "Certificate Inventory",
+      icon: KeyIcon,
+      permission: "certificates" as const,
+      exact: true,
+    },
+    {
+      href: "/reports",
+      label: "Reports",
+      icon: ActivityIcon,
+      permission: "reports" as const,
+    },
     ...(user.role === "admin"
-      ? [{ href: "/admin", label: "Admin console", icon: UsersIcon }]
+      ? [
+          {
+            href: "/admin",
+            label: "Admin console",
+            icon: UsersIcon,
+            permission: null,
+          },
+        ]
       : []),
   ];
+  const visibleLinks = links.filter((link) =>
+    link.permission
+      ? hasPageAccess(user, link.permission)
+      : user.role === "admin"
+  );
 
   const initials = user.name
     .split(/\s+/)
@@ -47,10 +80,12 @@ export default function Sidebar({ user }: { user: SessionUser }) {
         Workspace
       </p>
       <nav className="mt-2 space-y-1">
-        {links.map((link) => {
+        {visibleLinks.map((link) => {
           const active =
             pathname === link.href ||
-            (pathname !== null && pathname.startsWith(`${link.href}/`));
+            (!link.exact &&
+              pathname !== null &&
+              pathname.startsWith(`${link.href}/`));
           const Icon = link.icon;
           return (
             <Link

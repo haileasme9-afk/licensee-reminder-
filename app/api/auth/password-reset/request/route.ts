@@ -91,7 +91,7 @@ export async function POST(request: Request) {
       const result = await sendTelegramMessage(
         telegram.token,
         user.telegram_chat_id,
-        `Your LicenseGuard password reset code is ${code}. It expires in 10 minutes. If you did not request this, ignore this message.`
+        `Your AsmeTech password reset code is ${code}. It expires in 10 minutes. If you did not request this, ignore this message.`
       );
       if (!result.ok) {
         await sql`

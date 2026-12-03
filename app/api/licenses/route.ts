@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getAllLicenses, getLicensesForUser, mapLicense } from "@/lib/data";
 import { sql } from "@/lib/db";
+import { hasPageAccess } from "@/lib/page-access";
 import { cleanText, isDateString, toInt, toNumberOrNull } from "@/lib/validate";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -11,6 +12,9 @@ export async function GET() {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!hasPageAccess(user, "certificates")) {
+    return NextResponse.json({ error: "Certificate inventory access is required." }, { status: 403 });
   }
 
   const licenses =
@@ -23,6 +27,9 @@ export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!hasPageAccess(user, "certificates")) {
+    return NextResponse.json({ error: "Certificate inventory access is required." }, { status: 403 });
   }
 
   try {

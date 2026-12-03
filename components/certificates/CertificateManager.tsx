@@ -17,6 +17,7 @@ import {
 } from "@/components/icons";
 import { getCertificateStatus } from "@/lib/certificates";
 import { daysUntil, expiryLabel, formatDate } from "@/lib/date";
+import { hasPageAccess } from "@/lib/page-access";
 import type {
   CertificateStatus,
   CertificateWithUser,
@@ -50,6 +51,7 @@ export default function CertificateManager({
   users: { id: string; name: string; email: string }[];
 }) {
   const router = useRouter();
+  const canAddCertificate = hasPageAccess(currentUser, "add_certificate");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [editing, setEditing] = useState<CertificateWithUser | null>(null);
@@ -134,10 +136,12 @@ export default function CertificateManager({
               Search, review expiry status, and manage certificate records.
             </p>
           </div>
-          <Link href="/certificates/new" className="btn-primary">
-            <PlusIcon className="h-4 w-4" />
-            Add certificate
-          </Link>
+          {canAddCertificate ? (
+            <Link href="/certificates/new" className="btn-primary">
+              <PlusIcon className="h-4 w-4" />
+              Add certificate
+            </Link>
+          ) : null}
         </div>
 
         <div className="flex flex-col gap-3 border-b border-white/[0.06] px-5 py-4 sm:flex-row sm:items-center sm:px-6">
@@ -184,10 +188,12 @@ export default function CertificateManager({
             </p>
             <p className="mt-1 text-xs text-slate-500">
               {certificates.length === 0
-                ? "Add your first certificate to start tracking its expiry."
+                ? canAddCertificate
+                  ? "Add your first certificate to start tracking its expiry."
+                  : "No certificates are assigned to you yet."
                 : "Try another search or status filter."}
             </p>
-            {certificates.length === 0 ? (
+            {certificates.length === 0 && canAddCertificate ? (
               <Link href="/certificates/new" className="btn-primary mt-5">
                 <PlusIcon className="h-4 w-4" />
                 Add certificate

@@ -1,4 +1,4 @@
-# 🛡️ LicenseGuard
+# 🛡️ AsmeTech
 
 A certificate expiry monitoring app: track issuers, validity dates and ownership, and get Telegram alerts before certificates lapse.
 
@@ -11,10 +11,10 @@ Built with **Next.js 15 (App Router)**, **TypeScript**, **Tailwind CSS**, **Neon
 - **Authentication** — email + password, bcrypt hashing, signed HTTP-only session cookies, middleware-protected routes.
 - **Certificate dashboard** — validity summaries, a six-month expiry forecast, certificate health chart, and upcoming/expired certificates.
 - **Certificate management** — add, edit, renew, archive and delete certificates with issuer, type, serial/domain, validity dates and notes. Renewals update the validity period and restart expiry reminders. Admins can assign certificates to any member.
-- **Admin console** — members list with roles, certificate counts, Telegram chat IDs, create/delete members, promote/demote admins, notification log and a manual expiry-check trigger.
+- **Admin console** — manage member roles, page access, Telegram chat IDs, notifications and expiry checks.
 - **Telegram notifications** — configure the bot token + chat ID from the UI (or env vars), send a test message, and receive expiry alerts during your warning window (default 30 days).
-- **Automation** — `/api/cron/check` protected by `CRON_SECRET`, scheduled daily at 09:00 UTC via `vercel.json`.
-- **Per-user alerts and recovery** — each member can save their Telegram chat ID in Settings for alerts and password recovery.
+- **Automation** — `/api/cron/check` protected by `CRON_SECRET`, scheduled daily at 09:00 UTC on Vercel via `vercel.json`. Local development requires running the expiry check manually from the Admin Console.
+- **Daily reminders** — certificates in the warning window are reported every day with the current countdown (for example, 7 days remaining today and 6 tomorrow). Admins manage each member's Telegram chat ID in the Admin Console.
 
 ---
 
@@ -86,10 +86,10 @@ The sign-in page can send an 8-digit, 10-minute password reset code to the Teleg
 4. Sign in as an admin → **Admin console** → **Telegram notifications**:
    - paste the bot token,
    - paste the default chat ID,
-   - set the warning window (days before expiry),
+   - set the warning window (days before expiry; alerts repeat daily and recalculate the remaining days),
    - click **Save settings**, then **Send test message**.
-5. Each member can paste their own chat ID in **Settings** so alerts and password recovery codes go to that linked chat.
-6. The daily cron sends certificate expiry alerts for records inside the warning window. Alerts are deduplicated per certificate per day.
+5. In **Admin console → Team members**, edit a member's Telegram chat ID so daily alerts and password recovery codes go to their linked chat. The workspace default chat ID is used for expiry alerts when a member has no personal chat ID.
+6. The daily cron sends certificate expiry alerts for records inside the warning window. Successful alerts are deduplicated per certificate per day, with remaining days recalculated on each run.
 
 ---
 
@@ -102,7 +102,7 @@ The sign-in page can send an 8-digit, 10-minute password reset code to the Teleg
 3. In **Settings → Environment Variables**, add `DATABASE_URL`, `AUTH_SECRET`, and `CRON_SECRET` for Production. Use a separate Neon database for Preview deployments if you enable them. Add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` only if you want environment-level Telegram defaults.
 4. Generate separate, long random values for `AUTH_SECRET` and `CRON_SECRET`; never use the demo credentials or commit secrets.
 5. Deploy. Vercel detects Next.js automatically. Select **Node.js 20.x** in the project settings.
-6. Initialize the production database once, from your local machine, without demo records:
+6. Initialize the production database once, from your local machine, without demo records. This also applies member page-permission updates, removes the retired Settings permission, and preserves access for accounts that had only that permission:
    ```powershell
    vercel login
    vercel link
@@ -145,12 +145,11 @@ To test a production build locally, keep `.env.local` pointed at your developmen
 | `POST` | `/api/auth/logout` | user | Clear session. |
 | `POST` | `/api/auth/password-reset/request` | public | Send a one-time reset code to the account's linked Telegram chat. |
 | `POST` | `/api/auth/password-reset/verify` | public | Verify a reset code and set a new password. |
-| `GET/POST` | `/api/certificates` | user | List / create certificates. |
-| `PATCH/DELETE` | `/api/certificates/[id]` | owner or admin | Update / delete a certificate. |
-| `POST` | `/api/certificates/[id]/renew` | owner or admin | Renew an active certificate's validity period. |
-| `PATCH` | `/api/account/telegram` | user | Save personal Telegram chat ID. |
+| `GET/POST` | `/api/certificates` | page permission | List / create certificates; inventory and add permissions are checked separately. |
+| `PATCH/DELETE` | `/api/certificates/[id]` | inventory permission + owner or admin | Update / delete a certificate. |
+| `POST` | `/api/certificates/[id]/renew` | inventory permission + owner or admin | Renew an active certificate's validity period. |
 | `POST` | `/api/admin/users` | admin | Create member. |
-| `PATCH/DELETE` | `/api/admin/users/[id]` | admin | Role change / delete member. |
+| `PATCH/DELETE` | `/api/admin/users/[id]` | admin | Change role, page access or Telegram chat ID / delete member. |
 | `PATCH` | `/api/admin/settings` | admin | Telegram + notification settings. |
 | `POST` | `/api/admin/telegram-test` | admin | Send a test message. |
 | `POST` | `/api/admin/run-check` | admin | Run the expiry sweep manually. |
@@ -160,7 +159,7 @@ To test a production build locally, keep `.env.local` pointed at your developmen
 
 ## 🗄️ Database schema
 
-- `users` — accounts, unique username, email, bcrypt password hash, role (`admin` / `user`), Telegram chat ID, session version.
+- `users` — accounts, unique username, email, bcrypt password hash, role (`admin` / `user`), JSON page permissions, Telegram chat ID, session version.
 - `password_reset_requests` — short-lived, hashed reset codes and rate-limit records.
 - `certificates` — owner, name, issuer, type, serial/domain, validity dates, status, last notification timestamp.
 - `notifications` — delivery audit log (`sent` / `failed` / `skipped`).
@@ -187,6 +186,7 @@ npm run db:check  # print row counts per table
 
 - Session cookies are `HttpOnly`, `SameSite=Lax`, and `Secure` in production.
 - Every API route re-checks the session and resource ownership server-side.
+- Page permissions are checked on both page routes and APIs. Admin Console remains restricted to the Admin role; there is no member Settings page.
 - Admin-only routes verify the role from the database, not just the JWT.
 - The cron endpoint requires the `CRON_SECRET` bearer token.
 - **Rotate your Neon password if it was ever shared in plain text** (Neon dashboard → Project → Roles → Reset password), then update `DATABASE_URL` locally and in Vercel.

@@ -9,8 +9,10 @@ import {
   TrashIcon,
   XCircleIcon,
 } from "@/components/icons";
+import PageAccessCheckboxes from "@/components/admin/PageAccessCheckboxes";
 import Modal from "@/components/ui/Modal";
-import type { AdminUserRow, Role } from "@/lib/types";
+import { DEFAULT_MEMBER_PAGE_PERMISSIONS } from "@/lib/page-access";
+import type { AdminUserRow, PagePermission, Role } from "@/lib/types";
 
 type NewUserForm = {
   name: string;
@@ -19,6 +21,7 @@ type NewUserForm = {
   password: string;
   role: "" | Role;
   telegramChatId: string;
+  pagePermissions: PagePermission[];
 };
 
 function createEmptyForm(): NewUserForm {
@@ -29,6 +32,7 @@ function createEmptyForm(): NewUserForm {
     password: "",
     role: "",
     telegramChatId: "",
+    pagePermissions: [...DEFAULT_MEMBER_PAGE_PERMISSIONS],
   };
 }
 
@@ -60,6 +64,12 @@ export default function UserManager({
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<AdminUserRow | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [accessTarget, setAccessTarget] = useState<AdminUserRow | null>(null);
+  const [accessPermissions, setAccessPermissions] = useState<PagePermission[]>([]);
+  const [savingAccess, setSavingAccess] = useState(false);
+  const [telegramTarget, setTelegramTarget] = useState<AdminUserRow | null>(null);
+  const [telegramChatId, setTelegramChatId] = useState("");
+  const [savingTelegram, setSavingTelegram] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -68,6 +78,83 @@ export default function UserManager({
     const timer = setTimeout(() => setToast(null), 4000);
     return () => clearTimeout(timer);
   }, [toast]);
+
+  function openAccess(user: AdminUserRow) {
+    setAccessTarget(user);
+    setAccessPermissions([...user.pagePermissions]);
+  }
+
+  async function saveAccess() {
+    if (!accessTarget) return;
+    setSavingAccess(true);
+    try {
+      const response = await fetch(`/api/admin/users/${accessTarget.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pagePermissions: accessPermissions }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+      };
+      if (!response.ok) {
+        setToast({
+          type: "error",
+          message: data.error ?? "Unable to update page access.",
+        });
+        return;
+      }
+
+      setAccessTarget(null);
+      setToast({
+        type: "success",
+        message: `Page access updated for ${accessTarget.name}.`,
+      });
+      router.refresh();
+    } catch {
+      setToast({ type: "error", message: "Network error — please try again." });
+    } finally {
+      setSavingAccess(false);
+    }
+  }
+
+  function openTelegram(user: AdminUserRow) {
+    setTelegramTarget(user);
+    setTelegramChatId(user.telegramChatId ?? "");
+  }
+
+  async function saveTelegram() {
+    if (!telegramTarget) return;
+    setSavingTelegram(true);
+    try {
+      const response = await fetch(`/api/admin/users/${telegramTarget.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ telegramChatId: telegramChatId.trim() || null }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+      };
+      if (!response.ok) {
+        setToast({
+          type: "error",
+          message: data.error ?? "Unable to update the Telegram chat ID.",
+        });
+        return;
+      }
+
+      const name = telegramTarget.name;
+      setTelegramTarget(null);
+      setToast({
+        type: "success",
+        message: `Telegram chat ID updated for ${name}.`,
+      });
+      router.refresh();
+    } catch {
+      setToast({ type: "error", message: "Network error — please try again." });
+    } finally {
+      setSavingTelegram(false);
+    }
+  }
 
   function openAdd() {
     setForm(createEmptyForm());
@@ -104,6 +191,7 @@ export default function UserManager({
           password: form.password,
           role: form.role,
           telegramChatId: form.telegramChatId.trim() || null,
+          pagePermissions: form.pagePermissions,
         }),
       });
       const data = (await response.json().catch(() => ({}))) as {
@@ -194,11 +282,12 @@ export default function UserManager({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] border-collapse">
+          <table className="w-full min-w-[860px] border-collapse">
             <thead>
               <tr className="border-b border-white/[0.06]">
                 <th className="table-head">Member</th>
                 <th className="table-head">Role</th>
+                <th className="table-head">Page access</th>
                 <th className="table-head">Certificates</th>
                 <th className="table-head">Telegram</th>
                 <th className="table-head">Joined</th>
@@ -246,15 +335,38 @@ export default function UserManager({
                       <option value="admin">Admin</option>
                     </select>
                   </td>
+                  <td className="table-cell">
+                    {user.role === "admin" ? (
+                      <span className="text-xs text-brand-300">Full access</span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => openAccess(user)}
+                        className="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:border-brand-400/30 hover:text-white"
+                      >
+                        Manage
+                      </button>
+                    )}
+                  </td>
                   <td className="table-cell text-slate-400">{user.certificateCount}</td>
                   <td className="table-cell">
-                    {user.telegramChatId ? (
-                      <span className="font-mono text-xs text-slate-400">
-                        {user.telegramChatId}
-                      </span>
-                    ) : (
-                      <span className="text-xs text-slate-600">Not set</span>
-                    )}
+                    <div className="flex items-center gap-2">
+                      {user.telegramChatId ? (
+                        <span className="font-mono text-xs text-slate-400">
+                          {user.telegramChatId}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-slate-600">Not set</span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => openTelegram(user)}
+                        className="text-xs text-brand-300 transition hover:text-white"
+                        aria-label={`Edit Telegram chat ID for ${user.name}`}
+                      >
+                        Edit
+                      </button>
+                    </div>
                   </td>
                   <td className="table-cell whitespace-nowrap text-xs text-slate-500">
                     {new Intl.DateTimeFormat("en-US", {
@@ -425,6 +537,20 @@ export default function UserManager({
             </div>
           </div>
 
+          {form.role === "user" ? (
+            <PageAccessCheckboxes
+              permissions={form.pagePermissions}
+              onChange={(pagePermissions) =>
+                setForm((previous) => ({ ...previous, pagePermissions }))
+              }
+            />
+          ) : form.role === "admin" ? (
+            <p className="rounded-xl border border-brand-400/15 bg-brand-500/[0.06] px-4 py-3 text-xs leading-5 text-brand-200/80">
+              Admin accounts have full workspace access, including the Admin
+              Console.
+            </p>
+          ) : null}
+
           <div>
             <label className="label" htmlFor="newTelegram">
               Telegram chat ID <span className="text-slate-600">(optional)</span>
@@ -443,6 +569,93 @@ export default function UserManager({
             />
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(accessTarget)}
+        onClose={() => setAccessTarget(null)}
+        title="Manage page access"
+        description={
+          accessTarget
+            ? `Choose which pages ${accessTarget.name} can open.`
+            : undefined
+        }
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setAccessTarget(null)}
+              disabled={savingAccess}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => void saveAccess()}
+              disabled={savingAccess}
+            >
+              {savingAccess ? "Saving…" : "Save access"}
+            </button>
+          </>
+        }
+      >
+        {accessTarget ? (
+          <PageAccessCheckboxes
+            permissions={accessPermissions}
+            onChange={setAccessPermissions}
+          />
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(telegramTarget)}
+        onClose={() => setTelegramTarget(null)}
+        title="Manage Telegram recipient"
+        description={
+          telegramTarget
+            ? `Set the Telegram chat ID for ${telegramTarget.name}.`
+            : undefined
+        }
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setTelegramTarget(null)}
+              disabled={savingTelegram}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => void saveTelegram()}
+              disabled={savingTelegram}
+            >
+              {savingTelegram ? "Saving…" : "Save chat ID"}
+            </button>
+          </>
+        }
+      >
+        <div>
+          <label className="label" htmlFor="memberTelegramChatId">
+            Telegram chat ID
+          </label>
+          <input
+            id="memberTelegramChatId"
+            className="input"
+            value={telegramChatId}
+            onChange={(event) => setTelegramChatId(event.target.value)}
+            placeholder="e.g. 123456789"
+            inputMode="numeric"
+          />
+          <p className="mt-2 text-xs leading-5 text-slate-500">
+            A linked chat receives daily expiry alerts and password recovery
+            codes. Leave blank to use the workspace default for expiry alerts.
+          </p>
+        </div>
       </Modal>
 
       <Modal

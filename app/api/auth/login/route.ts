@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { createSession, verifyPassword } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { normalizePagePermissions } from "@/lib/page-access";
 import type { Role } from "@/lib/types";
 import { isUsername } from "@/lib/validate";
 
@@ -27,7 +28,7 @@ export async function POST(request: Request) {
     }
 
     const rows = (await sql`
-      select id, username, email, name, role, password_hash, telegram_chat_id
+      select id, username, email, name, role, page_permissions, password_hash, telegram_chat_id
       from users
       where lower(username) = ${username}
       limit 1
@@ -53,6 +54,7 @@ export async function POST(request: Request) {
       email: user.email,
       name: user.name,
       role: user.role as Role,
+      pagePermissions: normalizePagePermissions(user.page_permissions),
       telegramChatId: user.telegram_chat_id ?? null,
     });
 

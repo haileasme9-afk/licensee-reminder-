@@ -1,5 +1,6 @@
 import { sql } from "./db";
 import { toDateOnly, toISO } from "./date";
+import { normalizePagePermissions } from "./page-access";
 import type {
   AdminUserRow,
   Certificate,
@@ -111,7 +112,8 @@ export async function getCertificateById(id: string): Promise<Certificate | null
 export async function getAdminUsers(): Promise<AdminUserRow[]> {
   const rows = (await sql`
     select
-      u.id, u.username, u.email, u.name, u.role, u.telegram_chat_id, u.created_at,
+      u.id, u.username, u.email, u.name, u.role, u.page_permissions,
+      u.telegram_chat_id, u.created_at,
       count(c.id)::int as certificate_count
     from users u
     left join certificates c on c.user_id = u.id
@@ -125,6 +127,7 @@ export async function getAdminUsers(): Promise<AdminUserRow[]> {
     email: row.email,
     name: row.name,
     role: row.role as Role,
+    pagePermissions: normalizePagePermissions(row.page_permissions),
     telegramChatId: row.telegram_chat_id ?? null,
     createdAt: toISO(row.created_at) ?? "",
     certificateCount: Number(row.certificate_count ?? 0),

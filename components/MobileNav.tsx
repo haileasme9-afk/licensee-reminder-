@@ -10,35 +10,69 @@ import {
   LogoutIcon,
   ActivityIcon,
   PlusIcon,
-  SettingsIcon,
   UsersIcon,
 } from "@/components/icons";
 import { signOut } from "@/lib/client";
+import { hasPageAccess } from "@/lib/page-access";
 import type { SessionUser } from "@/lib/types";
 
 export default function MobileNav({ user }: { user: SessionUser }) {
   const pathname = usePathname();
 
   const links = [
-    { href: "/dashboard", label: "Dashboard", icon: LayoutIcon },
-    { href: "/certificates/new", label: "Add Certificate", icon: PlusIcon },
-    { href: "/certificates", label: "Certificates", icon: KeyIcon },
-    { href: "/reports", label: "Reports", icon: ActivityIcon },
-    { href: "/settings", label: "Settings", icon: SettingsIcon },
+    {
+      href: "/dashboard",
+      label: "Dashboard",
+      icon: LayoutIcon,
+      permission: "dashboard" as const,
+    },
+    {
+      href: "/certificates/new",
+      label: "Add Certificate",
+      icon: PlusIcon,
+      permission: "add_certificate" as const,
+    },
+    {
+      href: "/certificates",
+      label: "Certificates",
+      icon: KeyIcon,
+      permission: "certificates" as const,
+      exact: true,
+    },
+    {
+      href: "/reports",
+      label: "Reports",
+      icon: ActivityIcon,
+      permission: "reports" as const,
+    },
     ...(user.role === "admin"
-      ? [{ href: "/admin", label: "Admin", icon: UsersIcon }]
+      ? [
+          {
+            href: "/admin",
+            label: "Admin",
+            icon: UsersIcon,
+            permission: null,
+          },
+        ]
       : []),
   ];
+  const visibleLinks = links.filter((link) =>
+    link.permission
+      ? hasPageAccess(user, link.permission)
+      : user.role === "admin"
+  );
 
   return (
     <div className="sticky top-0 z-40 border-b border-white/[0.06] bg-ink-950/80 backdrop-blur lg:hidden">
       <div className="flex items-center justify-between px-4 py-3">
         <Logo size="sm" />
         <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
-          {links.map((link) => {
+          {visibleLinks.map((link) => {
             const active =
               pathname === link.href ||
-              (pathname !== null && pathname.startsWith(`${link.href}/`));
+              (!link.exact &&
+                pathname !== null &&
+                pathname.startsWith(`${link.href}/`));
             const Icon = link.icon;
             return (
               <Link

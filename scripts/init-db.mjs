@@ -34,12 +34,32 @@ async function main() {
       name text not null,
       password_hash text not null,
       role text not null default 'user' check (role in ('admin', 'user')),
+      page_permissions jsonb not null default '["dashboard","certificates","add_certificate","reports"]'::jsonb,
       telegram_chat_id text,
       session_version integer not null default 0,
       created_at timestamptz not null default now()
     )
   `;
   await sql`alter table users add column if not exists username text`;
+  await sql`
+    alter table users
+    add column if not exists page_permissions jsonb not null
+    default '["dashboard","certificates","add_certificate","reports"]'::jsonb
+  `;
+  await sql`
+    alter table users alter column page_permissions
+    set default '["dashboard","certificates","add_certificate","reports"]'::jsonb
+  `;
+  await sql`
+    update users
+    set page_permissions = case
+      when page_permissions - 'settings' = '[]'::jsonb
+        then '["dashboard","certificates","add_certificate","reports"]'::jsonb
+      else page_permissions - 'settings'
+    end
+    where jsonb_typeof(page_permissions) = 'array'
+      and page_permissions ? 'settings'
+  `;
   await sql`
     update users
     set username = left(

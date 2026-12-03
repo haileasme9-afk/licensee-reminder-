@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import type { Certificate, SessionUser } from "@/lib/types";
 import { todayUTC } from "@/lib/date";
+import { hasPageAccess } from "@/lib/page-access";
 
 interface CertificateFormProps {
   currentUser: SessionUser;
@@ -37,6 +38,7 @@ export default function CertificateForm({
     userId: certificate?.userId ?? currentUser.id,
   });
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   function update<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
@@ -46,6 +48,7 @@ export default function CertificateForm({
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    setNotice(null);
     if (form.startsAt && form.expiresAt && form.startsAt > form.expiresAt) {
       setError("Start date must be on or before the expiry date.");
       return;
@@ -72,8 +75,23 @@ export default function CertificateForm({
         return;
       }
 
-      if (onSaved) onSaved();
-      else router.push("/certificates");
+      if (onSaved) {
+        onSaved();
+      } else if (hasPageAccess(currentUser, "certificates")) {
+        router.push("/certificates");
+      } else {
+        setNotice(
+          "Certificate saved. Ask your administrator for Certificate Inventory access to review it."
+        );
+        setForm((previous) => ({
+          ...previous,
+          certificateName: "",
+          issuer: "",
+          serialNumber: "",
+          expiresAt: "",
+          notes: "",
+        }));
+      }
       router.refresh();
     } catch {
       setError("Network error. Please try again.");
@@ -214,6 +232,11 @@ export default function CertificateForm({
       {error ? (
         <p role="alert" className="rounded-xl border border-rose-500/25 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
           {error}
+        </p>
+      ) : null}
+      {notice ? (
+        <p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+          {notice}
         </p>
       ) : null}
 

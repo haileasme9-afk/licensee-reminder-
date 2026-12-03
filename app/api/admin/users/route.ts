@@ -3,6 +3,10 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { hashPassword } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import {
+  DEFAULT_MEMBER_PAGE_PERMISSIONS,
+  validatePagePermissions,
+} from "@/lib/page-access";
 import { cleanText, isEmail, isUsername } from "@/lib/validate";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -37,6 +41,16 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+    const pagePermissions =
+      body && "pagePermissions" in body
+        ? validatePagePermissions(body.pagePermissions)
+        : [...DEFAULT_MEMBER_PAGE_PERMISSIONS];
+    if (!pagePermissions) {
+      return NextResponse.json(
+        { error: "Select at least one valid page permission." },
+        { status: 400 }
+      );
+    }
     if (!isUsername(username)) {
       return NextResponse.json(
         { error: "Username must be 3-32 letters, numbers, dots, underscores or hyphens." },
@@ -55,9 +69,14 @@ export async function POST(request: Request) {
 
     const passwordHash = await hashPassword(password);
     const rows = (await sql`
-      insert into users (username, name, email, password_hash, role, telegram_chat_id)
-      values (${username}, ${name}, ${email}, ${passwordHash}, ${role}, ${cleanText(body?.telegramChatId, 64)})
-      returning id, username, name, email, role, telegram_chat_id, created_at
+      insert into users (
+        username, name, email, password_hash, role, telegram_chat_id, page_permissions
+      )
+      values (
+        ${username}, ${name}, ${email}, ${passwordHash}, ${role},
+        ${cleanText(body?.telegramChatId, 64)}, ${JSON.stringify(pagePermissions)}::jsonb
+      )
+      returning id, username, name, email, role, telegram_chat_id, page_permissions, created_at
     `) as any[];
 
     return NextResponse.json({ ok: true, user: rows[0] }, { status: 201 });

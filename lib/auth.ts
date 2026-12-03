@@ -6,7 +6,8 @@ import bcrypt from "bcryptjs";
 
 import { sql } from "./db";
 import { SESSION_COOKIE, SESSION_MAX_AGE, getJwtSecret } from "./jwt";
-import type { Role, SessionUser } from "./types";
+import { firstAccessiblePath, hasPageAccess, normalizePagePermissions } from "./page-access";
+import type { PagePermission, Role, SessionUser } from "./types";
 
 export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, 10);
@@ -74,7 +75,7 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
     if (!id) return null;
 
     const rows = (await sql`
-      select id, username, email, name, role, telegram_chat_id, session_version
+      select id, username, email, name, role, page_permissions, telegram_chat_id, session_version
       from users
       where id = ${id}
       limit 1
@@ -84,6 +85,7 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
       email: string;
       name: string;
       role: Role;
+      page_permissions: unknown;
       telegram_chat_id: string | null;
       session_version: number;
     }>;
@@ -100,6 +102,7 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
       email: user.email,
       name: user.name,
       role: user.role,
+      pagePermissions: normalizePagePermissions(user.page_permissions),
       telegramChatId: user.telegram_chat_id,
     };
   } catch {
@@ -116,5 +119,13 @@ export async function requireUser(): Promise<SessionUser> {
 export async function requireAdmin(): Promise<SessionUser> {
   const user = await requireUser();
   if (user.role !== "admin") redirect("/dashboard");
+  return user;
+}
+
+export async function requirePagePermission(
+  permission: PagePermission
+): Promise<SessionUser> {
+  const user = await requireUser();
+  if (!hasPageAccess(user, permission)) redirect(firstAccessiblePath(user));
   return user;
 }

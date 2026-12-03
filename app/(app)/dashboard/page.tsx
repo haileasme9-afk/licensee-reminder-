@@ -9,17 +9,17 @@ import {
 } from "@/components/icons";
 import CertificateInsights from "@/components/dashboard/CertificateInsights";
 import { getCertificateStatus } from "@/lib/certificates";
-import { getCurrentUser } from "@/lib/auth";
+import { requirePagePermission } from "@/lib/auth";
 import { getAllCertificates, getCertificatesForUser } from "@/lib/data";
 import { daysUntil, expiryLabel, formatDate } from "@/lib/date";
+import { hasPageAccess } from "@/lib/page-access";
 import type { CertificateWithUser } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Dashboard" };
 
 export default async function DashboardPage() {
-  const user = await getCurrentUser();
-  if (!user) return null;
+  const user = await requirePagePermission("dashboard");
 
   let certificates: CertificateWithUser[];
   if (user.role === "admin") {
@@ -56,10 +56,12 @@ export default async function DashboardPage() {
             Keep certificates valid and catch expirations before they interrupt service.
           </p>
         </div>
-        <Link href="/certificates/new" className="btn-primary">
-          <PlusIcon className="h-4 w-4" />
-          Add certificate
-        </Link>
+        {hasPageAccess(user, "add_certificate") ? (
+          <Link href="/certificates/new" className="btn-primary">
+            <PlusIcon className="h-4 w-4" />
+            Add certificate
+          </Link>
+        ) : null}
       </header>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -115,11 +117,13 @@ export default async function DashboardPage() {
         />
       </div>
 
-      <div className="flex justify-end">
-        <Link href="/certificates" className="btn-secondary">
-          View certificate inventory
-        </Link>
-      </div>
+      {hasPageAccess(user, "certificates") ? (
+        <div className="flex justify-end">
+          <Link href="/certificates" className="btn-secondary">
+            View certificate inventory
+          </Link>
+        </div>
+      ) : null}
     </div>
   );
 }

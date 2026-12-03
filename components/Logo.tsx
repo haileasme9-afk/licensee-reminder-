@@ -24,7 +24,7 @@ export function Logo({
       </span>
       {showText ? (
         <span className={`${text} font-semibold tracking-tight text-white`}>
-          License<span className="text-brand-300">Guard</span>
+          Asme<span className="text-brand-300">Tech</span>
         </span>
       ) : null}
     </Link>

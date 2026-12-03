@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getCurrentUser, hashPassword } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { validatePagePermissions } from "@/lib/page-access";
 import { cleanText, isUsername } from "@/lib/validate";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -25,7 +26,9 @@ export async function PATCH(request: Request, context: RouteContext) {
   const { id } = await context.params;
 
   try {
-    const rows = (await sql`select id, role from users where id = ${id} limit 1`) as any[];
+    const rows = (await sql`
+      select id, role from users where id = ${id} limit 1
+    `) as any[];
     const target = rows[0];
     if (!target) {
       return NextResponse.json({ error: "User not found." }, { status: 404 });
@@ -38,9 +41,9 @@ export async function PATCH(request: Request, context: RouteContext) {
 
     const values: unknown[] = [];
     const sets: string[] = [];
-    const push = (column: string, value: unknown) => {
+    const push = (column: string, value: unknown, cast = "") => {
       values.push(value);
-      sets.push(`${column} = $${values.length}`);
+      sets.push(`${column} = $${values.length}${cast}`);
     };
 
     if ("name" in body) {
@@ -64,6 +67,17 @@ export async function PATCH(request: Request, context: RouteContext) {
 
     if ("telegramChatId" in body) {
       push("telegram_chat_id", cleanText(body.telegramChatId, 64));
+    }
+
+    if ("pagePermissions" in body) {
+      const pagePermissions = validatePagePermissions(body.pagePermissions);
+      if (!pagePermissions) {
+        return NextResponse.json(
+          { error: "Select at least one valid page permission." },
+          { status: 400 }
+        );
+      }
+      push("page_permissions", JSON.stringify(pagePermissions), "::jsonb");
     }
 
     if ("password" in body) {

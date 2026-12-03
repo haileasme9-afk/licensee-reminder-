@@ -56,12 +56,17 @@ const config: Config = {
         shimmer: {
           "100%": { transform: "translateX(100%)" },
         },
+        "bar-rise": {
+          "0%": { opacity: "0.35", transform: "scaleY(0.12)" },
+          "100%": { opacity: "1", transform: "scaleY(1)" },
+        },
       },
       animation: {
         "fade-up": "fade-up 0.5s ease-out both",
         "fade-in": "fade-in 0.4s ease-out both",
         float: "float 6s ease-in-out infinite",
         shimmer: "shimmer 2s infinite",
+        "bar-rise": "bar-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) both",
       },
     },
   },

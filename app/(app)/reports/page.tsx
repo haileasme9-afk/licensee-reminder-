@@ -4,15 +4,16 @@ import CertificateReport from "@/components/certificates/CertificateReport";
 import StatCard from "@/components/StatCard";
 import { AlertIcon, CheckCircleIcon, ClockIcon } from "@/components/icons";
 import { getCertificateStatus } from "@/lib/certificates";
-import { requireUser } from "@/lib/auth";
+import { requirePagePermission } from "@/lib/auth";
 import { getAllCertificates, getCertificatesForUser } from "@/lib/data";
+import { hasPageAccess } from "@/lib/page-access";
 import type { CertificateWithUser } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Certificate reports" };
 
 export default async function ReportsPage() {
-  const user = await requireUser();
+  const user = await requirePagePermission("reports");
   let certificates: CertificateWithUser[];
 
   if (user.role === "admin") {
@@ -47,9 +48,11 @@ export default async function ReportsPage() {
             Review expiry risk, certificate mix, and export an inventory snapshot.
           </p>
         </div>
-        <Link href="/certificates" className="btn-secondary">
-          Certificate inventory
-        </Link>
+        {hasPageAccess(user, "certificates") ? (
+          <Link href="/certificates" className="btn-secondary">
+            Certificate inventory
+          </Link>
+        ) : null}
       </header>
 
       <section className="grid gap-4 sm:grid-cols-3">

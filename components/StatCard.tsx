@@ -1,5 +1,7 @@
 import type { ComponentType, SVGProps } from "react";
 
+import AnimatedNumber from "@/components/AnimatedNumber";
+
 const tones = {
   brand: {
     ring: "border-brand-500/25 bg-brand-500/10 text-brand-300",
@@ -39,7 +41,7 @@ export default function StatCard({
   const style = tones[tone];
 
   return (
-    <div className="card card-hover relative overflow-hidden p-5">
+    <div className="card card-hover relative overflow-hidden p-5 motion-safe:animate-fade-up">
       <div
         className={`pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full bg-gradient-to-br ${style.glow} to-transparent blur-2xl`}
       />
@@ -52,7 +54,11 @@ export default function StatCard({
         </span>
       </div>
       <p className="relative mt-3 text-[28px] font-semibold leading-none tracking-tight text-white">
-        {value}
+        {typeof value === "number" ? (
+          <AnimatedNumber value={value} />
+        ) : (
+          value
+        )}
       </p>
       {hint ? (
         <p className="relative mt-2 truncate text-xs text-slate-500">{hint}</p>

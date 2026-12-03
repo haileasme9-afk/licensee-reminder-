@@ -3,8 +3,8 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "LicenseGuard — Certificate expiry monitoring",
-    template: "%s · LicenseGuard",
+    default: "AsmeTech — Certificate expiry monitoring",
+    template: "%s · AsmeTech",
   },
   description:
     "Track digital certificates, monitor validity dates, and get Telegram alerts before anything expires.",

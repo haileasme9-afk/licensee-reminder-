@@ -67,7 +67,7 @@ export default function CertificateInsights({
 
   return (
     <section className="grid gap-4 lg:grid-cols-[1.45fr_1fr]">
-      <div className="card p-5 sm:p-6">
+      <div className="card p-5 sm:p-6 motion-safe:animate-fade-up">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-white">
@@ -89,7 +89,7 @@ export default function CertificateInsights({
             .map((bucket) => `${bucket.label}, ${bucket.count}`)
             .join("; ")}`}
         >
-          {buckets.map((bucket) => {
+          {buckets.map((bucket, index) => {
             const height =
               bucket.count === 0
                 ? 3
@@ -105,8 +105,11 @@ export default function CertificateInsights({
                     {bucket.count}
                   </span>
                   <div
-                    className="w-full rounded-t-lg bg-gradient-to-t from-brand-600/60 to-cyan-300 transition-[height,filter] duration-300 group-hover:brightness-125"
-                    style={{ height: `${height}%` }}
+                    className="origin-bottom w-full rounded-t-lg bg-gradient-to-t from-brand-600/60 to-cyan-300 transition-[height,filter] duration-300 group-hover:brightness-125 motion-safe:animate-bar-rise"
+                    style={{
+                      height: `${height}%`,
+                      animationDelay: `${index * 80}ms`,
+                    }}
                   />
                 </div>
                 <span className="text-[11px] font-medium text-slate-500">
@@ -130,7 +133,7 @@ export default function CertificateInsights({
         </div>
       </div>
 
-      <div className="card p-5 sm:p-6">
+      <div className="card p-5 sm:p-6 motion-safe:animate-fade-up">
         <div>
           <h2 className="text-base font-semibold text-white">
             Certificate health
@@ -144,7 +147,7 @@ export default function CertificateInsights({
           <div className="relative h-40 w-40 shrink-0">
             <svg
               viewBox="0 0 100 100"
-              className="h-full w-full -rotate-90"
+              className="h-full w-full -rotate-90 motion-safe:animate-fade-in"
               role="img"
               aria-label={`Certificate status: ${validCount} valid, ${expiringCount} expiring soon, ${expiredCount} expired`}
             >

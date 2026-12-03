@@ -1,4 +1,9 @@
 export type Role = "admin" | "user";
+export type PagePermission =
+  | "dashboard"
+  | "certificates"
+  | "add_certificate"
+  | "reports";
 
 export type LicenseStatus = "active" | "expired" | "archived";
 export type CertificateStatus = "valid" | "expiring" | "expired" | "archived";
@@ -9,6 +14,7 @@ export interface SessionUser {
   email: string;
   name: string;
   role: Role;
+  pagePermissions: PagePermission[];
   telegramChatId: string | null;
 }
 
@@ -41,6 +47,7 @@ export interface AdminUserRow {
   email: string;
   name: string;
   role: Role;
+  pagePermissions: PagePermission[];
   telegramChatId: string | null;
   createdAt: string;
   certificateCount: number;

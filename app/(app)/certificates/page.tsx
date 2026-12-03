@@ -1,5 +1,5 @@
 import CertificateManager from "@/components/certificates/CertificateManager";
-import { requireUser } from "@/lib/auth";
+import { requirePagePermission } from "@/lib/auth";
 import { getAdminUsers, getAllCertificates, getCertificatesForUser } from "@/lib/data";
 import type { CertificateWithUser } from "@/lib/types";
 
@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Certificate inventory" };
 
 export default async function CertificatesPage() {
-  const user = await requireUser();
+  const user = await requirePagePermission("certificates");
   let certificates: CertificateWithUser[];
   let users: { id: string; name: string; email: string }[] = [];
 

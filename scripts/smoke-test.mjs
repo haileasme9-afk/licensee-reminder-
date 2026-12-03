@@ -50,7 +50,7 @@ async function login(username, password) {
 }
 
 async function main() {
-  console.log(`\nLicenseGuard smoke test · ${BASE}\n`);
+  console.log(`\nAsmeTech smoke test · ${BASE}\n`);
 
   const home = await request("/");
   check(

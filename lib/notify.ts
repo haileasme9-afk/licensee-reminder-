@@ -1,5 +1,5 @@
 import { sql } from "./db";
-import { formatDate, toDateOnly, toISO } from "./date";
+import { formatDate, toDateOnly } from "./date";
 import { escapeHtml, getTelegramConfig, sendTelegramMessage } from "./telegram";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -39,8 +39,10 @@ export async function runExpiryCheck(): Promise<ExpiryCheckResult> {
 
   const rows = (await sql`
     select
+      current_date::text as check_date,
       c.id, c.certificate_name, c.issuer, c.certificate_type,
       c.serial_number, c.expires_at, c.last_notified_at,
+      (c.last_notified_at is null or c.last_notified_at::date < current_date) as should_notify,
       u.id as user_id, u.name as user_name, u.email as user_email,
       u.telegram_chat_id
     from certificates c
@@ -51,11 +53,8 @@ export async function runExpiryCheck(): Promise<ExpiryCheckResult> {
     order by c.expires_at asc
   `) as Row[];
 
-  const today = new Date().toISOString().slice(0, 10);
-  const pending = rows.filter((row) => {
-    const last = toISO(row.last_notified_at);
-    return !last || last.slice(0, 10) !== today;
-  });
+  const today = rows[0]?.check_date ?? new Date().toISOString().slice(0, 10);
+  const pending = rows.filter((row) => row.should_notify);
 
   const result: ExpiryCheckResult = {
     checked: rows.length,
@@ -65,6 +64,13 @@ export async function runExpiryCheck(): Promise<ExpiryCheckResult> {
     daysBefore,
     details: [],
   };
+
+  if (rows.length === 0) {
+    result.details.push(
+      `No active certificates are due within the ${daysBefore}-day warning window.`
+    );
+    return result;
+  }
 
   if (pending.length === 0) {
     result.details.push(
@@ -143,7 +149,7 @@ export async function runExpiryCheck(): Promise<ExpiryCheckResult> {
         : "";
 
     const text = [
-      `🛡️ <b>LicenseGuard — certificate expiry report</b>`,
+      `🛡️ <b>AsmeTech — certificate expiry report</b>`,
       `Hi ${escapeHtml(String(group.name))}, ${group.items.length} certificate${group.items.length === 1 ? "" : "s"} need attention:`,
       "",
       ...lines,
