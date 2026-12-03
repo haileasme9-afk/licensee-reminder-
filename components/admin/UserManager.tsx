@@ -10,7 +10,27 @@ import {
   XCircleIcon,
 } from "@/components/icons";
 import Modal from "@/components/ui/Modal";
-import type { AdminUserRow } from "@/lib/types";
+import type { AdminUserRow, Role } from "@/lib/types";
+
+type NewUserForm = {
+  name: string;
+  username: string;
+  email: string;
+  password: string;
+  role: "" | Role;
+  telegramChatId: string;
+};
+
+function createEmptyForm(): NewUserForm {
+  return {
+    name: "",
+    username: "",
+    email: "",
+    password: "",
+    role: "",
+    telegramChatId: "",
+  };
+}
 
 interface ToastState {
   type: "success" | "error";
@@ -35,14 +55,7 @@ export default function UserManager({
 }) {
   const router = useRouter();
   const [addOpen, setAddOpen] = useState(false);
-  const [form, setForm] = useState({
-    name: "",
-    username: "",
-    email: "",
-    password: "",
-    role: "user",
-    telegramChatId: "",
-  });
+  const [form, setForm] = useState<NewUserForm>(createEmptyForm);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<AdminUserRow | null>(null);
@@ -57,14 +70,7 @@ export default function UserManager({
   }, [toast]);
 
   function openAdd() {
-    setForm({
-      name: "",
-      username: "",
-      email: "",
-      password: "",
-      role: "user",
-      telegramChatId: "",
-    });
+    setForm(createEmptyForm());
     setFormError(null);
     setAddOpen(true);
   }
@@ -75,9 +81,10 @@ export default function UserManager({
       !form.name.trim() ||
       !form.username.trim() ||
       !form.email.trim() ||
-      !form.password
+      !form.password ||
+      !form.role
     ) {
-      setFormError("Name, username, email and password are required.");
+      setFormError("Name, username, email, password and role are required.");
       return;
     }
     if (form.password.length < 8) {
@@ -391,16 +398,27 @@ export default function UserManager({
             </div>
             <div>
               <label className="label" htmlFor="newRole">
-                Role
+                Role *
               </label>
               <select
                 id="newRole"
                 className="input"
                 value={form.role}
+                required
                 onChange={(event) =>
-                  setForm((previous) => ({ ...previous, role: event.target.value }))
+                  setForm((previous) => ({
+                    ...previous,
+                    role:
+                      event.target.value === "admin" ||
+                      event.target.value === "user"
+                        ? event.target.value
+                        : "",
+                  }))
                 }
               >
+                <option value="" disabled>
+                  Select a role
+                </option>
                 <option value="user">Member</option>
                 <option value="admin">Admin</option>
               </select>

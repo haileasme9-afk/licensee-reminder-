@@ -68,6 +68,16 @@ async function main() {
   check("Admin login succeeds", admin.status === 200 && admin.json?.role === "admin");
   check("Admin receives session cookie", Boolean(admin.cookie));
 
+  const invalidRenewal = await request(
+    "/api/certificates/00000000-0000-0000-0000-000000000000/renew",
+    {
+      method: "POST",
+      cookie: admin.cookie,
+      body: { startsAt: "invalid-date", expiresAt: "invalid-date" },
+    }
+  );
+  check("Certificate renewal rejects invalid dates", invalidRenewal.status === 400);
+
   const badLogin = await login("admin", "wrong-password");
   check("Wrong password is rejected", badLogin.status === 401);
 
@@ -137,6 +147,18 @@ async function main() {
     "Member is redirected away from admin console",
     forbiddenAdmin.status === 307 && forbiddenAdmin.location?.includes("/dashboard")
   );
+
+  const missingRole = await request("/api/admin/users", {
+    method: "POST",
+    cookie: admin.cookie,
+    body: {
+      name: "Missing Role",
+      username: `no-role-${Date.now()}`,
+      email: `no-role-${Date.now()}@example.com`,
+      password: "SmokePass123!",
+    },
+  });
+  check("Member creation requires an explicit role", missingRole.status === 400);
 
   const memberList = await request("/api/licenses", { cookie: user.cookie });
   check(

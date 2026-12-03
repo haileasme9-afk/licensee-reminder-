@@ -5,11 +5,13 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import CertificateForm from "@/components/certificates/CertificateForm";
+import RenewCertificateForm from "@/components/certificates/RenewCertificateForm";
 import Modal from "@/components/ui/Modal";
 import {
   AlertIcon,
   PencilIcon,
   PlusIcon,
+  RefreshIcon,
   SearchIcon,
   TrashIcon,
 } from "@/components/icons";
@@ -51,6 +53,7 @@ export default function CertificateManager({
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [editing, setEditing] = useState<CertificateWithUser | null>(null);
+  const [renewing, setRenewing] = useState<CertificateWithUser | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -243,6 +246,19 @@ export default function CertificateManager({
                       </td>
                       <td className="table-cell">
                         <div className="flex items-center justify-end gap-1">
+                          {certificate.status !== "archived" ? (
+                            <button
+                              type="button"
+                              onClick={() => setRenewing(certificate)}
+                              className="btn-ghost px-2 text-xs text-cyan-300 hover:text-cyan-200"
+                              disabled={busyId === certificate.id}
+                              aria-label={`Renew ${certificate.certificateName}`}
+                              title="Renew certificate"
+                            >
+                              <RefreshIcon className="h-4 w-4" />
+                              <span className="hidden xl:inline">Renew</span>
+                            </button>
+                          ) : null}
                           <button
                             type="button"
                             onClick={() => setEditing(certificate)}
@@ -300,6 +316,23 @@ export default function CertificateManager({
             users={users}
             onSaved={() => setEditing(null)}
             onCancel={() => setEditing(null)}
+          />
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={renewing !== null}
+        onClose={() => setRenewing(null)}
+        title="Renew certificate"
+        description="Set the new validity period for this certificate."
+        size="md"
+      >
+        {renewing ? (
+          <RenewCertificateForm
+            key={renewing.id}
+            certificate={renewing}
+            onSaved={() => setRenewing(null)}
+            onCancel={() => setRenewing(null)}
           />
         ) : null}
       </Modal>

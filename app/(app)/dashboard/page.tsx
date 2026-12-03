@@ -7,6 +7,7 @@ import {
   ClockIcon,
   PlusIcon,
 } from "@/components/icons";
+import CertificateInsights from "@/components/dashboard/CertificateInsights";
 import { getCertificateStatus } from "@/lib/certificates";
 import { getCurrentUser } from "@/lib/auth";
 import { getAllCertificates, getCertificatesForUser } from "@/lib/data";
@@ -92,18 +93,27 @@ export default async function DashboardPage() {
         />
       </section>
 
-      <AlertSection
-        title="Expired certificates"
-        description="These certificates have passed their expiry date."
-        certificates={expired}
-        tone="rose"
+      <CertificateInsights
+        certificates={tracked}
+        validCount={valid.length}
+        expiringCount={expiring.length}
+        expiredCount={expired.length}
       />
-      <AlertSection
-        title="Expiring soon"
-        description="Certificates expiring in the next 30 days."
-        certificates={expiring}
-        tone="amber"
-      />
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <AlertSection
+          title="Expired certificates"
+          description="These certificates have passed their expiry date."
+          certificates={expired}
+          tone="rose"
+        />
+        <AlertSection
+          title="Expiring soon"
+          description="Certificates expiring in the next 30 days."
+          certificates={expiring}
+          tone="amber"
+        />
+      </div>
 
       <div className="flex justify-end">
         <Link href="/certificates" className="btn-secondary">

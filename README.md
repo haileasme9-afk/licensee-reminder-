@@ -9,8 +9,8 @@ Built with **Next.js 15 (App Router)**, **TypeScript**, **Tailwind CSS**, **Neon
 ## ✨ Features
 
 - **Authentication** — email + password, bcrypt hashing, signed HTTP-only session cookies, middleware-protected routes.
-- **Certificate dashboard** — validity summaries and upcoming/expired certificates, with live search, filters and sorting.
-- **Certificate management** — add, edit, archive and delete certificates with issuer, type, serial/domain, validity dates and notes. Admins can assign certificates to any member.
+- **Certificate dashboard** — validity summaries, a six-month expiry forecast, certificate health chart, and upcoming/expired certificates.
+- **Certificate management** — add, edit, renew, archive and delete certificates with issuer, type, serial/domain, validity dates and notes. Renewals update the validity period and restart expiry reminders. Admins can assign certificates to any member.
 - **Admin console** — members list with roles, certificate counts, Telegram chat IDs, create/delete members, promote/demote admins, notification log and a manual expiry-check trigger.
 - **Telegram notifications** — configure the bot token + chat ID from the UI (or env vars), send a test message, and receive expiry alerts during your warning window (default 30 days).
 - **Automation** — `/api/cron/check` protected by `CRON_SECRET`, scheduled daily at 09:00 UTC via `vercel.json`.
@@ -147,6 +147,7 @@ To test a production build locally, keep `.env.local` pointed at your developmen
 | `POST` | `/api/auth/password-reset/verify` | public | Verify a reset code and set a new password. |
 | `GET/POST` | `/api/certificates` | user | List / create certificates. |
 | `PATCH/DELETE` | `/api/certificates/[id]` | owner or admin | Update / delete a certificate. |
+| `POST` | `/api/certificates/[id]/renew` | owner or admin | Renew an active certificate's validity period. |
 | `PATCH` | `/api/account/telegram` | user | Save personal Telegram chat ID. |
 | `POST` | `/api/admin/users` | admin | Create member. |
 | `PATCH/DELETE` | `/api/admin/users/[id]` | admin | Role change / delete member. |

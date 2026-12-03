@@ -23,11 +23,17 @@ export async function POST(request: Request) {
     const email =
       typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
     const password = typeof body?.password === "string" ? body.password : "";
-    const role = body?.role === "admin" ? "admin" : "user";
+    const role = body?.role;
 
     if (!name || !username || !email || !password) {
       return NextResponse.json(
         { error: "Name, username, email and password are required." },
+        { status: 400 }
+      );
+    }
+    if (role !== "admin" && role !== "user") {
+      return NextResponse.json(
+        { error: "Select a valid role for this user." },
         { status: 400 }
       );
     }
