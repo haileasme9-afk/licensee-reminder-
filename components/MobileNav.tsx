@@ -52,6 +52,13 @@ export default function MobileNav({ user }: { user: SessionUser }) {
             label: "Admin",
             icon: UsersIcon,
             permission: null,
+            exact: true,
+          },
+          {
+            href: "/admin/roles",
+            label: "Roles",
+            icon: ActivityIcon,
+            permission: null,
           },
         ]
       : []),

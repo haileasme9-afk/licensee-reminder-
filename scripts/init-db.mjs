@@ -33,13 +33,14 @@ async function main() {
       email text not null unique,
       name text not null,
       password_hash text not null,
-      role text not null default 'user' check (role in ('admin', 'user')),
+      role text not null default 'user',
       page_permissions jsonb not null default '["dashboard","certificates","add_certificate","reports"]'::jsonb,
       telegram_chat_id text,
       session_version integer not null default 0,
       created_at timestamptz not null default now()
     )
   `;
+  await sql`alter table users drop constraint if exists users_role_check`;
   await sql`alter table users add column if not exists username text`;
   await sql`
     alter table users
@@ -195,6 +196,63 @@ async function main() {
       value text not null,
       updated_at timestamptz not null default now()
     )
+  `;
+  await sql`
+    create table if not exists app_roles (
+      id text primary key,
+      name text not null,
+      page_permissions jsonb not null
+        default '["dashboard","certificates","add_certificate","reports"]'::jsonb,
+      is_admin boolean not null default false,
+      is_system boolean not null default false,
+      created_at timestamptz not null default now(),
+      updated_at timestamptz not null default now()
+    )
+  `;
+  await sql`
+    create unique index if not exists idx_app_roles_name_lower
+    on app_roles (lower(name))
+  `;
+  await sql`
+    insert into app_roles (id, name, page_permissions, is_admin, is_system)
+    values
+      (
+        'admin',
+        'Admin',
+        coalesce(
+          (select value::jsonb from app_settings where key = 'role_page_permissions_admin'),
+          '["dashboard","certificates","add_certificate","reports"]'::jsonb
+        ),
+        true,
+        true
+      ),
+      (
+        'user',
+        'Member',
+        coalesce(
+          (select value::jsonb from app_settings where key = 'role_page_permissions_user'),
+          '["dashboard","certificates","add_certificate","reports"]'::jsonb
+        ),
+        false,
+        true
+      )
+    on conflict (id) do nothing
+  `;
+  await sql`
+    do $$
+    begin
+      if not exists (
+        select 1
+        from pg_constraint
+        where conname = 'users_role_fkey'
+          and conrelid = 'users'::regclass
+      ) then
+        alter table users
+        add constraint users_role_fkey
+        foreign key (role) references app_roles(id) on delete restrict;
+      end if;
+    end;
+    $$
   `;
 
   let adminId;

@@ -25,7 +25,7 @@ export default function PageAccessCheckboxes({
     <fieldset className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
       <legend className="px-1 text-sm font-semibold text-white">Page access</legend>
       <p className="mb-4 text-xs leading-5 text-slate-500">
-        Choose which workspace pages this member can open. Keep at least one
+        Choose which workspace pages this role can open. Keep at least one
         page enabled.
       </p>
       <div className="grid gap-2 sm:grid-cols-2">

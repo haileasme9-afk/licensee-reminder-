@@ -28,9 +28,14 @@ export async function POST(request: Request) {
     }
 
     const rows = (await sql`
-      select id, username, email, name, role, page_permissions, password_hash, telegram_chat_id
-      from users
-      where lower(username) = ${username}
+      select
+        u.id, u.username, u.email, u.name, u.role,
+        roles.name as role_name,
+        roles.page_permissions as role_page_permissions,
+        u.password_hash, u.telegram_chat_id
+      from users u
+      join app_roles roles on roles.id = u.role
+      where lower(u.username) = ${username}
       limit 1
     `) as any[];
 
@@ -54,7 +59,8 @@ export async function POST(request: Request) {
       email: user.email,
       name: user.name,
       role: user.role as Role,
-      pagePermissions: normalizePagePermissions(user.page_permissions),
+      roleName: user.role_name,
+      pagePermissions: normalizePagePermissions(user.role_page_permissions),
       telegramChatId: user.telegram_chat_id ?? null,
     });
 

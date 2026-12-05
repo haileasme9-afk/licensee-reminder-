@@ -53,6 +53,13 @@ export default function Sidebar({ user }: { user: SessionUser }) {
             label: "Admin console",
             icon: UsersIcon,
             permission: null,
+            exact: true,
+          },
+          {
+            href: "/admin/roles",
+            label: "Roles & access",
+            icon: SettingsIcon,
+            permission: null,
           },
         ]
       : []),
@@ -127,7 +134,7 @@ export default function Sidebar({ user }: { user: SessionUser }) {
               ) : (
                 <KeyIcon className="h-3 w-3" />
               )}
-              {user.role === "admin" ? "Administrator" : "Member"}
+              {user.roleName}
             </span>
           </div>
         </div>

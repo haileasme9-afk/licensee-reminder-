@@ -1,6 +1,7 @@
 import NotificationSettings from "@/components/admin/NotificationSettings";
 import RunCheck from "@/components/admin/RunCheck";
 import UserManager from "@/components/admin/UserManager";
+import Link from "next/link";
 import StatCard from "@/components/StatCard";
 import {
   BellIcon,
@@ -11,6 +12,7 @@ import {
 import { getCertificateStatus } from "@/lib/certificates";
 import { requireAdmin } from "@/lib/auth";
 import {
+  getAdminRoles,
   getAdminUsers,
   getAllCertificates,
   getNotificationCounts,
@@ -32,9 +34,10 @@ const statusStyles: Record<string, string> = {
 export default async function AdminPage() {
   const admin = await requireAdmin();
 
-  const [users, certificates, notifications, notificationCounts, telegram] =
+  const [users, roles, certificates, notifications, notificationCounts, telegram] =
     await Promise.all([
       getAdminUsers(),
+      getAdminRoles(),
       getAllCertificates(),
       getRecentNotifications(20),
       getNotificationCounts(),
@@ -68,20 +71,25 @@ export default async function AdminPage() {
             the whole workspace.
           </p>
         </div>
-        <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-2.5">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-brand-500 to-indigo-600 text-[11px] font-semibold text-white">
-            {admin.name
-              .split(/\s+/)
-              .slice(0, 2)
-              .map((part) => part[0]?.toUpperCase())
-              .join("")}
-          </span>
-          <div className="text-right">
-            <p className="text-xs font-medium text-white">{admin.name}</p>
-            <p className="text-[10px] text-slate-500">
-              {admins} admin{admins === 1 ? "" : "s"} · {members} member
-              {members === 1 ? "" : "s"}
-            </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link href="/admin/roles" className="btn-secondary">
+            Manage roles
+          </Link>
+          <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-2.5">
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-brand-500 to-indigo-600 text-[11px] font-semibold text-white">
+              {admin.name
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((part) => part[0]?.toUpperCase())
+                .join("")}
+            </span>
+            <div className="text-right">
+              <p className="text-xs font-medium text-white">{admin.name}</p>
+              <p className="text-[10px] text-slate-500">
+                {admins} admin{admins === 1 ? "" : "s"} · {members} account
+                {members === 1 ? "" : "s"}
+              </p>
+            </div>
           </div>
         </div>
       </header>
@@ -133,7 +141,7 @@ export default async function AdminPage() {
         <RunCheck />
       </section>
 
-      <UserManager users={users} currentUserId={admin.id} />
+      <UserManager users={users} roles={roles} currentUserId={admin.id} />
 
       <section className="space-y-3">
         <div>

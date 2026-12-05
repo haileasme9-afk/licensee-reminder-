@@ -9,6 +9,7 @@ import type {
   LicenseStatus,
   LicenseWithUser,
   NotificationRow,
+  RoleDefinition,
   Role,
 } from "./types";
 
@@ -112,12 +113,14 @@ export async function getCertificateById(id: string): Promise<Certificate | null
 export async function getAdminUsers(): Promise<AdminUserRow[]> {
   const rows = (await sql`
     select
-      u.id, u.username, u.email, u.name, u.role, u.page_permissions,
+      u.id, u.username, u.email, u.name, u.role,
+      roles.name as role_name,
       u.telegram_chat_id, u.created_at,
       count(c.id)::int as certificate_count
     from users u
+    join app_roles roles on roles.id = u.role
     left join certificates c on c.user_id = u.id
-    group by u.id
+    group by u.id, roles.name
     order by u.created_at asc
   `) as Row[];
 
@@ -127,10 +130,32 @@ export async function getAdminUsers(): Promise<AdminUserRow[]> {
     email: row.email,
     name: row.name,
     role: row.role as Role,
-    pagePermissions: normalizePagePermissions(row.page_permissions),
+    roleName: row.role_name ?? row.role,
     telegramChatId: row.telegram_chat_id ?? null,
     createdAt: toISO(row.created_at) ?? "",
     certificateCount: Number(row.certificate_count ?? 0),
+  }));
+}
+
+export async function getAdminRoles(): Promise<RoleDefinition[]> {
+  const rows = (await sql`
+    select id, name, page_permissions, is_admin, is_system
+    from app_roles
+    order by is_admin desc, name asc
+  `) as Array<{
+    id: string;
+    name: string;
+    page_permissions: unknown;
+    is_admin: boolean;
+    is_system: boolean;
+  }>;
+
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    pagePermissions: normalizePagePermissions(row.page_permissions),
+    isAdmin: row.is_admin,
+    isSystem: row.is_system,
   }));
 }
 

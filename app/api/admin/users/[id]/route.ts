@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 
 import { getCurrentUser, hashPassword } from "@/lib/auth";
 import { sql } from "@/lib/db";
-import { validatePagePermissions } from "@/lib/page-access";
 import { cleanText, isUsername } from "@/lib/validate";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -69,17 +68,6 @@ export async function PATCH(request: Request, context: RouteContext) {
       push("telegram_chat_id", cleanText(body.telegramChatId, 64));
     }
 
-    if ("pagePermissions" in body) {
-      const pagePermissions = validatePagePermissions(body.pagePermissions);
-      if (!pagePermissions) {
-        return NextResponse.json(
-          { error: "Select at least one valid page permission." },
-          { status: 400 }
-        );
-      }
-      push("page_permissions", JSON.stringify(pagePermissions), "::jsonb");
-    }
-
     if ("password" in body) {
       const password = typeof body.password === "string" ? body.password : "";
       if (password.length < 8) {
@@ -89,12 +77,19 @@ export async function PATCH(request: Request, context: RouteContext) {
         );
       }
       push("password_hash", await hashPassword(password));
+      sets.push("session_version = session_version + 1");
     }
 
     if ("role" in body) {
-      const role = body.role;
-      if (role !== "admin" && role !== "user") {
+      const role = typeof body.role === "string" ? body.role : "";
+      if (!role) {
         return NextResponse.json({ error: "Invalid role." }, { status: 400 });
+      }
+      const roles = (await sql`
+        select id from app_roles where id = ${role} limit 1
+      `) as any[];
+      if (!roles[0]) {
+        return NextResponse.json({ error: "Select a role that exists." }, { status: 400 });
       }
       if (target.id === admin.id && role !== "admin") {
         return NextResponse.json(

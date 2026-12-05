@@ -1,4 +1,4 @@
-export type Role = "admin" | "user";
+export type Role = string;
 export type PagePermission =
   | "dashboard"
   | "certificates"
@@ -14,8 +14,17 @@ export interface SessionUser {
   email: string;
   name: string;
   role: Role;
+  roleName: string;
   pagePermissions: PagePermission[];
   telegramChatId: string | null;
+}
+
+export interface RoleDefinition {
+  id: Role;
+  name: string;
+  pagePermissions: PagePermission[];
+  isAdmin: boolean;
+  isSystem: boolean;
 }
 
 export interface License {
@@ -47,7 +56,7 @@ export interface AdminUserRow {
   email: string;
   name: string;
   role: Role;
-  pagePermissions: PagePermission[];
+  roleName: string;
   telegramChatId: string | null;
   createdAt: string;
   certificateCount: number;

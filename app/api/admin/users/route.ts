@@ -3,10 +3,6 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { hashPassword } from "@/lib/auth";
 import { sql } from "@/lib/db";
-import {
-  DEFAULT_MEMBER_PAGE_PERMISSIONS,
-  validatePagePermissions,
-} from "@/lib/page-access";
 import { cleanText, isEmail, isUsername } from "@/lib/validate";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -27,7 +23,7 @@ export async function POST(request: Request) {
     const email =
       typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
     const password = typeof body?.password === "string" ? body.password : "";
-    const role = body?.role;
+    const role = typeof body?.role === "string" ? body.role : "";
 
     if (!name || !username || !email || !password) {
       return NextResponse.json(
@@ -35,19 +31,16 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    if (role !== "admin" && role !== "user") {
+    if (!role) {
       return NextResponse.json(
         { error: "Select a valid role for this user." },
         { status: 400 }
       );
     }
-    const pagePermissions =
-      body && "pagePermissions" in body
-        ? validatePagePermissions(body.pagePermissions)
-        : [...DEFAULT_MEMBER_PAGE_PERMISSIONS];
-    if (!pagePermissions) {
+    const roles = (await sql`select id from app_roles where id = ${role} limit 1`) as any[];
+    if (!roles[0]) {
       return NextResponse.json(
-        { error: "Select at least one valid page permission." },
+        { error: "Select a role that exists." },
         { status: 400 }
       );
     }
@@ -70,11 +63,11 @@ export async function POST(request: Request) {
     const passwordHash = await hashPassword(password);
     const rows = (await sql`
       insert into users (
-        username, name, email, password_hash, role, telegram_chat_id, page_permissions
+        username, name, email, password_hash, role, telegram_chat_id
       )
       values (
         ${username}, ${name}, ${email}, ${passwordHash}, ${role},
-        ${cleanText(body?.telegramChatId, 64)}, ${JSON.stringify(pagePermissions)}::jsonb
+        ${cleanText(body?.telegramChatId, 64)}
       )
       returning id, username, name, email, role, telegram_chat_id, page_permissions, created_at
     `) as any[];

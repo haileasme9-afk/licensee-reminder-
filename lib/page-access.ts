@@ -56,14 +56,13 @@ export function hasPageAccess(
   user: { role: Role; pagePermissions: PagePermission[] },
   permission: PagePermission
 ): boolean {
-  return user.role === "admin" || user.pagePermissions.includes(permission);
+  return user.pagePermissions.includes(permission);
 }
 
 export function firstAccessiblePath(user: {
   role: Role;
   pagePermissions: PagePermission[];
 }): string {
-  if (user.role === "admin") return "/dashboard";
   return (
     MEMBER_PAGE_ACCESS_OPTIONS.find(({ key }) =>
       user.pagePermissions.includes(key)

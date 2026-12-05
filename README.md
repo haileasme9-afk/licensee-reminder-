@@ -11,7 +11,7 @@ Built with **Next.js 15 (App Router)**, **TypeScript**, **Tailwind CSS**, **Neon
 - **Authentication** — email + password, bcrypt hashing, signed HTTP-only session cookies, middleware-protected routes.
 - **Certificate dashboard** — validity summaries, a six-month expiry forecast, certificate health chart, and upcoming/expired certificates.
 - **Certificate management** — add, edit, renew, archive and delete certificates with issuer, type, serial/domain, validity dates and notes. Renewals update the validity period and restart expiry reminders. Admins can assign certificates to any member.
-- **Admin console** — manage member roles, page access, Telegram chat IDs, notifications and expiry checks.
+- **Admin console** — create, rename and assign roles; configure each role's workspace page access; manage passwords, Telegram chat IDs, notifications and expiry checks.
 - **Telegram notifications** — configure the bot token + chat ID from the UI (or env vars), send a test message, and receive expiry alerts during your warning window (default 30 days).
 - **Automation** — `/api/cron/check` protected by `CRON_SECRET`, scheduled daily at 09:00 UTC on Vercel via `vercel.json`. Local development requires running the expiry check manually from the Admin Console.
 - **Daily reminders** — certificates in the warning window are reported every day with the current countdown (for example, 7 days remaining today and 6 tomorrow). Admins manage each member's Telegram chat ID in the Admin Console.
@@ -148,8 +148,10 @@ To test a production build locally, keep `.env.local` pointed at your developmen
 | `GET/POST` | `/api/certificates` | page permission | List / create certificates; inventory and add permissions are checked separately. |
 | `PATCH/DELETE` | `/api/certificates/[id]` | inventory permission + owner or admin | Update / delete a certificate. |
 | `POST` | `/api/certificates/[id]/renew` | inventory permission + owner or admin | Renew an active certificate's validity period. |
-| `POST` | `/api/admin/users` | admin | Create member. |
-| `PATCH/DELETE` | `/api/admin/users/[id]` | admin | Change role, page access or Telegram chat ID / delete member. |
+| `POST` | `/api/admin/users` | admin | Create account and assign a role. |
+| `PATCH/DELETE` | `/api/admin/users/[id]` | admin | Change role, password or Telegram chat ID / delete member. |
+| `POST` | `/api/admin/roles` | admin | Create a role with workspace page access. |
+| `PATCH/DELETE` | `/api/admin/roles/[id]` | admin | Edit a role or delete an unused custom role. |
 | `PATCH` | `/api/admin/settings` | admin | Telegram + notification settings. |
 | `POST` | `/api/admin/telegram-test` | admin | Send a test message. |
 | `POST` | `/api/admin/run-check` | admin | Run the expiry sweep manually. |
@@ -159,14 +161,15 @@ To test a production build locally, keep `.env.local` pointed at your developmen
 
 ## 🗄️ Database schema
 
-- `users` — accounts, unique username, email, bcrypt password hash, role (`admin` / `user`), JSON page permissions, Telegram chat ID, session version.
+- `users` — accounts, unique username, email, bcrypt password hash, assigned role, legacy per-user page permissions, Telegram chat ID, session version.
+- `app_roles` — built-in and custom roles, their workspace page permissions, and protected Admin Console privilege.
 - `password_reset_requests` — short-lived, hashed reset codes and rate-limit records.
 - `certificates` — owner, name, issuer, type, serial/domain, validity dates, status, last notification timestamp.
 - `notifications` — delivery audit log (`sent` / `failed` / `skipped`).
-- `app_settings` — key/value store for the Telegram bot token, default chat ID and warning window.
+- `app_settings` — key/value store for Telegram settings and the warning window.
 - `licenses` — legacy records are retained for existing databases; the current tracker uses `certificates`.
 
-Tables are created idempotently by `scripts/init-db.mjs`. Set `SEED_DEMO_DATA="true"` only for a local development database to seed local accounts and sample data. This creates the local `admin` / `admin` account. Otherwise, provide `INITIAL_ADMIN_NAME`, `INITIAL_ADMIN_EMAIL`, and a unique `INITIAL_ADMIN_PASSWORD` (at least 12 characters) to create or reset the initial admin; the username defaults to `admin`. Do not store these bootstrap values in Vercel's runtime environment. Existing accounts are not automatically removed.
+Tables are created idempotently by `scripts/init-db.mjs`. Run `npm run db:init` after deploying schema changes so existing databases receive the `app_roles` table and role migration. Set `SEED_DEMO_DATA="true"` only for a local development database to seed local accounts and sample data. This creates the local `admin` / `admin` account. Otherwise, provide `INITIAL_ADMIN_NAME`, `INITIAL_ADMIN_EMAIL`, and a unique `INITIAL_ADMIN_PASSWORD` (at least 12 characters) to create or reset the initial admin; the username defaults to `admin`. Do not store these bootstrap values in Vercel's runtime environment. Existing accounts are not automatically removed.
 
 ---
 

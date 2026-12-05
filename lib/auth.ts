@@ -6,7 +6,11 @@ import bcrypt from "bcryptjs";
 
 import { sql } from "./db";
 import { SESSION_COOKIE, SESSION_MAX_AGE, getJwtSecret } from "./jwt";
-import { firstAccessiblePath, hasPageAccess, normalizePagePermissions } from "./page-access";
+import {
+  firstAccessiblePath,
+  hasPageAccess,
+  normalizePagePermissions,
+} from "./page-access";
 import type { PagePermission, Role, SessionUser } from "./types";
 
 export async function hashPassword(password: string): Promise<string> {
@@ -75,9 +79,13 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
     if (!id) return null;
 
     const rows = (await sql`
-      select id, username, email, name, role, page_permissions, telegram_chat_id, session_version
-      from users
-      where id = ${id}
+      select
+        u.id, u.username, u.email, u.name, u.role, u.telegram_chat_id,
+        u.session_version, roles.name as role_name,
+        roles.page_permissions as role_page_permissions
+      from users u
+      join app_roles roles on roles.id = u.role
+      where u.id = ${id}
       limit 1
     `) as Array<{
       id: string;
@@ -85,9 +93,10 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
       email: string;
       name: string;
       role: Role;
-      page_permissions: unknown;
+      role_name: string;
       telegram_chat_id: string | null;
       session_version: number;
+      role_page_permissions: unknown;
     }>;
 
     const user = rows[0];
@@ -95,6 +104,7 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
     const tokenSessionVersion =
       typeof payload.sessionVersion === "number" ? payload.sessionVersion : 0;
     if (tokenSessionVersion !== Number(user.session_version)) return null;
+    const rolePermissions = normalizePagePermissions(user.role_page_permissions);
 
     return {
       id: user.id,
@@ -102,7 +112,8 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
       email: user.email,
       name: user.name,
       role: user.role,
-      pagePermissions: normalizePagePermissions(user.page_permissions),
+      roleName: user.role_name,
+      pagePermissions: rolePermissions,
       telegramChatId: user.telegram_chat_id,
     };
   } catch {

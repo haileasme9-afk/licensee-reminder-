@@ -9,10 +9,9 @@ import {
   TrashIcon,
   XCircleIcon,
 } from "@/components/icons";
-import PageAccessCheckboxes from "@/components/admin/PageAccessCheckboxes";
 import Modal from "@/components/ui/Modal";
-import { DEFAULT_MEMBER_PAGE_PERMISSIONS } from "@/lib/page-access";
-import type { AdminUserRow, PagePermission, Role } from "@/lib/types";
+import { signOut } from "@/lib/client";
+import type { AdminUserRow, Role, RoleDefinition } from "@/lib/types";
 
 type NewUserForm = {
   name: string;
@@ -21,7 +20,6 @@ type NewUserForm = {
   password: string;
   role: "" | Role;
   telegramChatId: string;
-  pagePermissions: PagePermission[];
 };
 
 function createEmptyForm(): NewUserForm {
@@ -32,7 +30,6 @@ function createEmptyForm(): NewUserForm {
     password: "",
     role: "",
     telegramChatId: "",
-    pagePermissions: [...DEFAULT_MEMBER_PAGE_PERMISSIONS],
   };
 }
 
@@ -52,9 +49,11 @@ function initials(name: string): string {
 
 export default function UserManager({
   users,
+  roles,
   currentUserId,
 }: {
   users: AdminUserRow[];
+  roles: RoleDefinition[];
   currentUserId: string;
 }) {
   const router = useRouter();
@@ -64,9 +63,11 @@ export default function UserManager({
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<AdminUserRow | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [accessTarget, setAccessTarget] = useState<AdminUserRow | null>(null);
-  const [accessPermissions, setAccessPermissions] = useState<PagePermission[]>([]);
-  const [savingAccess, setSavingAccess] = useState(false);
+  const [passwordTarget, setPasswordTarget] = useState<AdminUserRow | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [savingPassword, setSavingPassword] = useState(false);
   const [telegramTarget, setTelegramTarget] = useState<AdminUserRow | null>(null);
   const [telegramChatId, setTelegramChatId] = useState("");
   const [savingTelegram, setSavingTelegram] = useState(false);
@@ -78,44 +79,6 @@ export default function UserManager({
     const timer = setTimeout(() => setToast(null), 4000);
     return () => clearTimeout(timer);
   }, [toast]);
-
-  function openAccess(user: AdminUserRow) {
-    setAccessTarget(user);
-    setAccessPermissions([...user.pagePermissions]);
-  }
-
-  async function saveAccess() {
-    if (!accessTarget) return;
-    setSavingAccess(true);
-    try {
-      const response = await fetch(`/api/admin/users/${accessTarget.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pagePermissions: accessPermissions }),
-      });
-      const data = (await response.json().catch(() => ({}))) as {
-        error?: string;
-      };
-      if (!response.ok) {
-        setToast({
-          type: "error",
-          message: data.error ?? "Unable to update page access.",
-        });
-        return;
-      }
-
-      setAccessTarget(null);
-      setToast({
-        type: "success",
-        message: `Page access updated for ${accessTarget.name}.`,
-      });
-      router.refresh();
-    } catch {
-      setToast({ type: "error", message: "Network error — please try again." });
-    } finally {
-      setSavingAccess(false);
-    }
-  }
 
   function openTelegram(user: AdminUserRow) {
     setTelegramTarget(user);
@@ -191,7 +154,6 @@ export default function UserManager({
           password: form.password,
           role: form.role,
           telegramChatId: form.telegramChatId.trim() || null,
-          pagePermissions: form.pagePermissions,
         }),
       });
       const data = (await response.json().catch(() => ({}))) as {
@@ -211,7 +173,7 @@ export default function UserManager({
     }
   }
 
-  async function changeRole(user: AdminUserRow, role: string) {
+  async function changeRole(user: AdminUserRow, role: Role) {
     setBusyId(user.id);
     try {
       const response = await fetch(`/api/admin/users/${user.id}`, {
@@ -229,12 +191,65 @@ export default function UserManager({
         });
         return;
       }
-      setToast({ type: "success", message: `${user.name} is now ${role}.` });
+
+      setToast({
+        type: "success",
+        message: `${user.name} is now ${role === "admin" ? "an Admin" : "a Member"}.`,
+      });
       router.refresh();
     } catch {
       setToast({ type: "error", message: "Network error — please try again." });
     } finally {
       setBusyId(null);
+    }
+  }
+
+  function openPassword(user: AdminUserRow) {
+    setPasswordTarget(user);
+    setNewPassword("");
+    setConfirmPassword("");
+    setPasswordError(null);
+  }
+
+  async function changePassword() {
+    if (!passwordTarget) return;
+    setPasswordError(null);
+    if (newPassword.length < 8) {
+      setPasswordError("Password must be at least 8 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError("The passwords do not match.");
+      return;
+    }
+
+    setSavingPassword(true);
+    try {
+      const response = await fetch(`/api/admin/users/${passwordTarget.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: newPassword }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+      };
+      if (!response.ok) {
+        setPasswordError(data.error ?? "Unable to change this password.");
+        return;
+      }
+      const isCurrentUser = passwordTarget.id === currentUserId;
+      const name = passwordTarget.name;
+      setPasswordTarget(null);
+      setToast({ type: "success", message: `Password updated for ${name}.` });
+      if (isCurrentUser) {
+        await signOut();
+        return;
+      }
+      router.refresh();
+    } catch {
+      setPasswordError("Network error — please try again.");
+    } finally {
+      setSavingPassword(false);
     }
   }
 
@@ -322,7 +337,9 @@ export default function UserManager({
                   <td className="table-cell">
                     <select
                       value={user.role}
-                      onChange={(event) => void changeRole(user, event.target.value)}
+                      onChange={(event) =>
+                        void changeRole(user, event.target.value)
+                      }
                       disabled={busyId === user.id || user.id === currentUserId}
                       className={`w-auto rounded-lg border px-2 py-1 text-xs font-medium outline-none transition ${
                         user.role === "admin"
@@ -331,22 +348,17 @@ export default function UserManager({
                       } disabled:cursor-not-allowed disabled:opacity-60`}
                       aria-label={`Role for ${user.name}`}
                     >
-                      <option value="user">Member</option>
-                      <option value="admin">Admin</option>
+                      {roles.map((role) => (
+                        <option key={role.id} value={role.id}>
+                          {role.name}
+                        </option>
+                      ))}
                     </select>
                   </td>
                   <td className="table-cell">
-                    {user.role === "admin" ? (
-                      <span className="text-xs text-brand-300">Full access</span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => openAccess(user)}
-                        className="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:border-brand-400/30 hover:text-white"
-                      >
-                        Manage
-                      </button>
-                    )}
+                    <span className="text-xs text-slate-400">
+                      Uses {user.roleName} access
+                    </span>
                   </td>
                   <td className="table-cell text-slate-400">{user.certificateCount}</td>
                   <td className="table-cell">
@@ -377,7 +389,14 @@ export default function UserManager({
                     }).format(new Date(user.createdAt))}
                   </td>
                   <td className="table-cell">
-                    <div className="flex justify-end">
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openPassword(user)}
+                        className="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:border-brand-400/30 hover:text-white"
+                      >
+                        Change password
+                      </button>
                       <button
                         type="button"
                         onClick={() => setDeleteTarget(user)}
@@ -496,7 +515,7 @@ export default function UserManager({
               </label>
               <input
                 id="newPassword"
-                type="text"
+                type="password"
                 className="input font-mono text-xs"
                 value={form.password}
                 onChange={(event) =>
@@ -506,6 +525,7 @@ export default function UserManager({
                   }))
                 }
                 placeholder="At least 8 characters"
+                autoComplete="new-password"
               />
             </div>
             <div>
@@ -520,35 +540,34 @@ export default function UserManager({
                 onChange={(event) =>
                   setForm((previous) => ({
                     ...previous,
-                    role:
-                      event.target.value === "admin" ||
-                      event.target.value === "user"
-                        ? event.target.value
-                        : "",
+                    role: event.target.value,
                   }))
                 }
               >
                 <option value="" disabled>
                   Select a role
                 </option>
-                <option value="user">Member</option>
-                <option value="admin">Admin</option>
+                {roles.map((role) => (
+                  <option key={role.id} value={role.id}>
+                    {role.name}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
 
-          {form.role === "user" ? (
-            <PageAccessCheckboxes
-              permissions={form.pagePermissions}
-              onChange={(pagePermissions) =>
-                setForm((previous) => ({ ...previous, pagePermissions }))
-              }
-            />
-          ) : form.role === "admin" ? (
-            <p className="rounded-xl border border-brand-400/15 bg-brand-500/[0.06] px-4 py-3 text-xs leading-5 text-brand-200/80">
-              Admin accounts have full workspace access, including the Admin
-              Console.
-            </p>
+          {form.role ? (
+            roles.find((role) => role.id === form.role)?.isAdmin ? (
+              <p className="rounded-xl border border-brand-400/15 bg-brand-500/[0.06] px-4 py-3 text-xs leading-5 text-brand-200/80">
+                Admin accounts can access the Admin Console. Configure
+                workspace page access for each role from the Roles page.
+              </p>
+            ) : (
+              <p className="rounded-xl border border-white/[0.08] bg-white/[0.02] px-4 py-3 text-xs leading-5 text-slate-400">
+                This account will inherit the page access configured for its
+                selected role.
+              </p>
+            )
           ) : null}
 
           <div>
@@ -572,12 +591,12 @@ export default function UserManager({
       </Modal>
 
       <Modal
-        open={Boolean(accessTarget)}
-        onClose={() => setAccessTarget(null)}
-        title="Manage page access"
+        open={Boolean(passwordTarget)}
+        onClose={() => setPasswordTarget(null)}
+        title="Change member password"
         description={
-          accessTarget
-            ? `Choose which pages ${accessTarget.name} can open.`
+          passwordTarget
+            ? `Set a new sign-in password for ${passwordTarget.name}.`
             : undefined
         }
         footer={
@@ -585,28 +604,70 @@ export default function UserManager({
             <button
               type="button"
               className="btn-secondary"
-              onClick={() => setAccessTarget(null)}
-              disabled={savingAccess}
+              onClick={() => setPasswordTarget(null)}
+              disabled={savingPassword}
             >
               Cancel
             </button>
             <button
               type="button"
               className="btn-primary"
-              onClick={() => void saveAccess()}
-              disabled={savingAccess}
+              onClick={() => void changePassword()}
+              disabled={savingPassword}
             >
-              {savingAccess ? "Saving…" : "Save access"}
+              {savingPassword ? "Saving…" : "Update password"}
             </button>
           </>
         }
       >
-        {accessTarget ? (
-          <PageAccessCheckboxes
-            permissions={accessPermissions}
-            onChange={setAccessPermissions}
-          />
-        ) : null}
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void changePassword();
+          }}
+        >
+          {passwordError ? (
+            <div className="flex items-start gap-2 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3.5 py-3 text-sm text-rose-300">
+              <XCircleIcon className="mt-0.5 h-4 w-4 shrink-0" />
+              {passwordError}
+            </div>
+          ) : null}
+          <div>
+            <label className="label" htmlFor="memberNewPassword">
+              New password
+            </label>
+            <input
+              id="memberNewPassword"
+              type="password"
+              className="input"
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+              minLength={8}
+              autoComplete="new-password"
+              required
+              autoFocus
+            />
+          </div>
+          <div>
+            <label className="label" htmlFor="memberConfirmPassword">
+              Confirm new password
+            </label>
+            <input
+              id="memberConfirmPassword"
+              type="password"
+              className="input"
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              minLength={8}
+              autoComplete="new-password"
+              required
+            />
+          </div>
+          <p className="text-xs leading-5 text-slate-500">
+            The user will need to sign in again with the new password.
+          </p>
+        </form>
       </Modal>
 
       <Modal
